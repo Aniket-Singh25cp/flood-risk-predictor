@@ -1,7 +1,8 @@
-"""Training skeleton. Run `python -m ml.src.train --synthetic` to smoke-test the whole pipeline.
+"""Train the flood-indicator model.
 
-Replace `make_synthetic` with the real dataset loader (see data/README.md) once the Kaggle/CWC data is downloaded.
-Key rules: split BEFORE resampling or scaling; SMOTE sits inside the pipeline so it only touches training folds.
+Run `python -m ml.src.train --synthetic` to smoke-test the pipeline. For the
+CAMELS candidate, pass `--csv data/processed/training.csv`; its aligned
+`training_metadata.csv` provides dates for forward-in-time evaluation.
 """
 
 from __future__ import annotations
@@ -12,17 +13,21 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from imblearn.over_sampling import SMOTE
-from imblearn.pipeline import Pipeline as ImbPipeline
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .evaluate import metrics_at_threshold, pick_threshold_for_recall
 
 FEATURES = ["rain_1d", "rain_3d", "rain_7d", "river_level_m", "soil_saturation", "elevation_m"]
 MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "model.joblib"
+TRAIN_END = pd.Timestamp("2004-12-31")
+VALIDATION_START = pd.Timestamp("2005-01-01")
+VALIDATION_END = pd.Timestamp("2012-12-31")
+TEST_START = pd.Timestamp("2013-01-01")
+TEST_END = pd.Timestamp("2020-12-31")
 
 
 def make_synthetic(n: int = 4000, flood_rate: float = 0.05, seed: int = 42) -> pd.DataFrame:
@@ -50,38 +55,36 @@ def make_synthetic(n: int = 4000, flood_rate: float = 0.05, seed: int = 42) -> p
     )
 
 
-def build_models(seed: int = 42) -> dict:
+def build_models(seed: int = 42, training_rows: int = 100_000) -> dict:
+    forest_sample_size = min(100_000, training_rows)
     models = {
-        "logreg_weighted": ImbPipeline(
+        "logreg_weighted": Pipeline(
             [
                 ("scale", StandardScaler()),
                 ("clf", LogisticRegression(class_weight="balanced", max_iter=1000)),
             ]
         ),
-        "rf_smote": ImbPipeline(
-            [
-                ("smote", SMOTE(random_state=seed)),
-                ("clf", RandomForestClassifier(n_estimators=200, random_state=seed)),
-            ]
+        "rf_weighted": RandomForestClassifier(
+            n_estimators=100,
+            max_depth=16,
+            min_samples_leaf=5,
+            max_samples=forest_sample_size,
+            class_weight="balanced_subsample",
+            n_jobs=-1,
+            random_state=seed,
         ),
     }
     try:
         from xgboost import XGBClassifier
 
-        models["xgb_smote"] = ImbPipeline(
-            [
-                ("smote", SMOTE(random_state=seed)),
-                (
-                    "clf",
-                    XGBClassifier(
-                        n_estimators=200,
-                        max_depth=4,
-                        learning_rate=0.1,
-                        eval_metric="logloss",
-                        random_state=seed,
-                    ),
-                ),
-            ]
+        models["xgb_weighted"] = XGBClassifier(
+            n_estimators=200,
+            max_depth=4,
+            learning_rate=0.1,
+            eval_metric="logloss",
+            tree_method="hist",
+            n_jobs=-1,
+            random_state=seed,
         )
     except ImportError:  # xgboost optional locally
         pass
@@ -93,20 +96,87 @@ def select_best_model(validation_results: dict[str, dict]) -> str:
     return max(validation_results, key=lambda name: validation_results[name]["pr_auc"])
 
 
+def split_data(
+    X: pd.DataFrame,
+    y: pd.Series,
+    metadata: pd.DataFrame | None = None,
+    seed: int = 42,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, pd.Series]:
+    if metadata is None:
+        X_tr, X_tmp, y_tr, y_tmp = train_test_split(
+            X, y, test_size=0.4, stratify=y, random_state=seed
+        )
+        X_val, X_te, y_val, y_te = train_test_split(
+            X_tmp, y_tmp, test_size=0.5, stratify=y_tmp, random_state=seed
+        )
+        return X_tr, X_val, X_te, y_tr, y_val, y_te
+
+    if len(metadata) != len(X) or "date" not in metadata:
+        raise ValueError("Training metadata must align row-for-row and contain a 'date' column")
+
+    dates = pd.to_datetime(metadata["date"], errors="coerce")
+    if dates.isna().any():
+        raise ValueError("Training metadata contains missing or invalid dates")
+
+    train_mask = dates <= TRAIN_END
+    validation_mask = dates.between(VALIDATION_START, VALIDATION_END)
+    test_mask = dates.between(TEST_START, TEST_END)
+    if not (train_mask | validation_mask | test_mask).all():
+        raise ValueError("Training metadata dates must fall within 1980-01-01 through 2020-12-31")
+
+    X_train, X_validation, X_test = (
+        X.loc[train_mask.to_numpy()],
+        X.loc[validation_mask.to_numpy()],
+        X.loc[test_mask.to_numpy()],
+    )
+    y_train, y_validation, y_test = (
+        y.loc[train_mask.to_numpy()],
+        y.loc[validation_mask.to_numpy()],
+        y.loc[test_mask.to_numpy()],
+    )
+    for split_name, labels in (
+        ("training", y_train),
+        ("validation", y_validation),
+        ("test", y_test),
+    ):
+        if labels.empty or labels.nunique() != 2:
+            raise ValueError(f"Chronological {split_name} split must contain both flood classes")
+
+    return X_train, X_validation, X_test, y_train, y_validation, y_test
+
+
 def run(
     df: pd.DataFrame,
     target: str = "flood",
     min_recall: float = 0.85,
     seed: int = 42,
     save: bool = True,
+    metadata: pd.DataFrame | None = None,
 ) -> dict:
+    missing_columns = [column for column in [*FEATURES, target] if column not in df.columns]
+    if missing_columns:
+        raise ValueError(f"Prepared training data is missing columns: {missing_columns}")
+
+    missing_values = df[[*FEATURES, target]].isna().sum()
+    missing_values = missing_values[missing_values > 0]
+    if not missing_values.empty:
+        details = ", ".join(f"{column}={count}" for column, count in missing_values.items())
+        raise ValueError(f"Prepared training data contains missing values: {details}")
+
+    if df[target].nunique(dropna=False) != 2:
+        raise ValueError("Prepared training data must contain both flood classes")
+
+    if not set(df[target].unique()).issubset({0, 1}):
+        raise ValueError("The flood target must contain only binary values 0 and 1")
+
     X, y = df[FEATURES], df[target]
-    # Split first: train / validation / test, stratified so every split keeps flood rows.
-    X_tr, X_tmp, y_tr, y_tmp = train_test_split(X, y, test_size=0.4, stratify=y, random_state=seed)
-    X_val, X_te, y_val, y_te = train_test_split(X_tmp, y_tmp, test_size=0.5, stratify=y_tmp, random_state=seed)
+    X_tr, X_val, X_te, y_tr, y_val, y_te = split_data(X, y, metadata, seed)
 
     results, validation_results, fitted = {}, {}, {}
-    for name, model in build_models(seed).items():
+    models = build_models(seed, len(X_tr))
+    for name, model in models.items():
+        if name == "xgb_weighted":
+            model.set_params(scale_pos_weight=(y_tr == 0).sum() / (y_tr == 1).sum())
         model.fit(X_tr, y_tr)
         thr = pick_threshold_for_recall(y_val, model.predict_proba(X_val)[:, 1], min_recall)
         validation_results[name] = metrics_at_threshold(y_val, model.predict_proba(X_val)[:, 1], thr)
@@ -136,15 +206,30 @@ def main() -> None:
         type=str,
         help="path to a prepared CSV with the FEATURES columns and a 'flood' label",
     )
+    ap.add_argument(
+        "--random-split",
+        action="store_true",
+        help="use a stratified random split instead of requiring dated sidecar metadata",
+    )
     args = ap.parse_args()
     if args.synthetic:
         df = make_synthetic()
         print("WARNING: synthetic data. Metrics below are NOT results for the project.")
+        metadata = None
     elif args.csv:
         df = pd.read_csv(args.csv)
+        metadata_path = Path(args.csv).with_name(f"{Path(args.csv).stem}_metadata.csv")
+        if args.random_split:
+            metadata = None
+        else:
+            if not metadata_path.is_file():
+                ap.error(
+                    f"missing {metadata_path}; provide aligned date metadata or pass --random-split"
+                )
+            metadata = pd.read_csv(metadata_path)
     else:
         ap.error("pass --synthetic or --csv PATH")
-    out = run(df)
+    out = run(df, metadata=metadata)
     print(
         pd.DataFrame(out["results"])
         .T[["threshold", "recall", "precision", "f1", "roc_auc", "pr_auc", "fn", "fp"]]

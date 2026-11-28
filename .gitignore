@@ -21,7 +21,7 @@ dist/
 *.pem
 *.key
 
-# Data and models: large or licensed files stay out of git (see data/README.md)
+# Raw data is ignored; the final processed training files are tracked with Git LFS (see data/README.md).
 data/raw/
 data/processed/
 *.csv

@@ -186,7 +186,10 @@ def write_report(stats: dict[str, object]) -> None:
         "## Feature derivation",
         "",
         "- `rain_1d`, `rain_3d`, `rain_7d`: rolling sums of CAMELS `prcp(mm/day)`.",
-        "- `soil_saturation`: CAMELS `sm_lvl1(kg/m2)` divided by its catchment maximum during the 1980-2004 calibration window; later values may exceed 1.",
+        (
+            "- `soil_saturation`: CAMELS `sm_lvl1(kg/m2)` divided by its catchment maximum "
+            "during the 1980-2004 calibration window; later values may exceed 1."
+        ),
         "- `elevation_m`: CAMELS catchment `elev_mean`.",
         "- `river_level_m`: CAMELS static `gauge_elevation` used as an explicit proxy.",
         "- This proxy is in metres but is gauge elevation above a datum, not observed river water height.",
@@ -207,7 +210,10 @@ def write_report(stats: dict[str, object]) -> None:
         "- Soil normalization and class thresholds use only the 1980-2004 calibration window.",
         "- Rows are in ascending date order for forward-in-time training/validation/test splits.",
         "- Suggested date splits: train 1980-2004, validation 2005-2012, test 2013-2020.",
-        "- `training.csv` contains only the seven model fields; `training_metadata.csv` aligns each row with date and catchment ID for exact temporal splits.",
+        (
+            "- `training.csv` contains only the seven model fields; `training_metadata.csv` "
+            "aligns each row with date and catchment ID for exact temporal splits."
+        ),
         f"- Generated row-date range: {stats['date_start']} through {stats['date_end']}.",
     ]
     REPORT_PATH.write_text("\n".join(report) + "\n", encoding="utf-8")

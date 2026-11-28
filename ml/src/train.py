@@ -28,6 +28,7 @@ VALIDATION_START = pd.Timestamp("2005-01-01")
 VALIDATION_END = pd.Timestamp("2012-12-31")
 TEST_START = pd.Timestamp("2013-01-01")
 TEST_END = pd.Timestamp("2020-12-31")
+TRAIN_START = pd.Timestamp("1980-01-01")
 
 
 def make_synthetic(n: int = 4000, flood_rate: float = 0.05, seed: int = 42) -> pd.DataFrame:
@@ -114,7 +115,7 @@ def split_data(
     if dates.isna().any():
         raise ValueError("Training metadata contains missing or invalid dates")
 
-    train_mask = dates <= TRAIN_END
+    train_mask = dates.between(TRAIN_START, TRAIN_END)
     validation_mask = dates.between(VALIDATION_START, VALIDATION_END)
     test_mask = dates.between(TEST_START, TEST_END)
     if not (train_mask | validation_mask | test_mask).all():

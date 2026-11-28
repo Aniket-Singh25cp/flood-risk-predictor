@@ -125,6 +125,8 @@ not as model input. Soil moisture is divided by each catchment's maximum in 1980
 values can exceed 1. `river_level_m` is populated with static CAMELS gauge elevation as an
 explicit proxy; it is not observed river water height. Do not interpret this candidate as
 district-level data or use it as an operational flood model.
+Both processed files are tracked with Git LFS. Install Git LFS before cloning, or run `git lfs pull`
+after cloning to download their contents.
 
 For model evaluation, train on 1980-2004, validate on 2005-2012, and test on 2013-2020.
 The trainer automatically reads the aligned metadata sidecar when given this `training.csv`:

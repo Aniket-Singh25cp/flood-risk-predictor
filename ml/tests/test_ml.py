@@ -48,6 +48,33 @@ def test_pipeline_runs_on_synthetic_data_without_saving():
     assert all(0 <= m["recall"] <= 1 for m in out["results"].values())
 
 
+def test_training_split_uses_metadata_dates():
+    from ml.src.train import split_data
+
+    X = pd.DataFrame({"feature": range(8)})
+    y = pd.Series([0, 1] * 4)
+    metadata = pd.DataFrame(
+        {
+            "date": [
+                "2000-01-01",
+                "2000-01-02",
+                "2005-01-01",
+                "2005-01-02",
+                "2010-01-01",
+                "2010-01-02",
+                "2013-01-01",
+                "2013-01-02",
+            ]
+        }
+    )
+
+    X_train, X_validation, X_test, _, _, _ = split_data(X, y, metadata)
+
+    assert X_train["feature"].tolist() == [0, 1]
+    assert X_validation["feature"].tolist() == [2, 3, 4, 5]
+    assert X_test["feature"].tolist() == [6, 7]
+
+
 def test_model_selection_uses_validation_metrics():
     from ml.src.train import select_best_model
 
@@ -63,3 +90,16 @@ def test_model_selection_uses_validation_metrics():
     best = select_best_model(validation_results)
     assert best == "model_a"
     assert best != max(test_results, key=lambda name: test_results[name]["pr_auc"])
+
+
+def test_real_training_rejects_missing_model_features():
+    from ml.src.train import make_synthetic, run
+
+    df = make_synthetic(n=200)
+    df["river_level_m"] = float("nan")
+    try:
+        run(df, save=False)
+    except ValueError as exc:
+        assert "missing values" in str(exc)
+    else:
+        raise AssertionError("run() accepted missing model features")

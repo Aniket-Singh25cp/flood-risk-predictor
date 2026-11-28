@@ -1,0 +1,166 @@
+"""Prepare the available district datasets for data-quality review.
+
+This script does not invent a flood label or the weather/terrain features that
+are absent from the source files. It produces cleaned, reviewable district and
+event tables only.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pandas as pd
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+RAW_DIR = REPO_ROOT / "data" / "raw"
+PROCESSED_DIR = REPO_ROOT / "data" / "processed"
+
+
+def normalize_district(value: object) -> str:
+    text = "" if pd.isna(value) else str(value)
+    text = re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+    return re.sub(r"\s+", " ", text)
+
+
+def load_csv(name: str) -> pd.DataFrame:
+    path = RAW_DIR / name
+    if not path.exists():
+        raise FileNotFoundError(f"Required raw file is missing: {path}")
+    return pd.read_csv(path, encoding="utf-8-sig")
+
+
+def prepare_district_data() -> tuple[pd.DataFrame, dict[str, int]]:
+    impact = load_csv("District_FloodImpact.csv")
+    flooded = load_csv("District_FloodedArea.csv")
+
+    impact = impact.rename(columns={"Dist_Name": "district"}).copy()
+    flooded = flooded.rename(columns={"Dist_Name": "district"}).copy()
+    impact["district_key"] = impact["district"].map(normalize_district)
+    flooded["district_key"] = flooded["district"].map(normalize_district)
+
+    impact_duplicates = int(impact["district_key"].duplicated().sum())
+    flooded_duplicates = int(flooded["district_key"].duplicated().sum())
+    impact = impact.drop_duplicates("district_key")
+    flooded = flooded.drop_duplicates("district_key")
+
+    prepared = impact.merge(
+        flooded,
+        on="district_key",
+        how="outer",
+        validate="one_to_one",
+        suffixes=("_impact", "_area"),
+    )
+    prepared["district"] = prepared["district_impact"].combine_first(prepared["district_area"])
+    prepared = prepared.drop(columns=["district_impact", "district_area"])
+
+    for column in (
+        "Human_fatality",
+        "Human_injured",
+        "Population",
+        "Percent_Flooded_Area",
+        "Parmanent_Water",
+        "Corrected_Percent_Flooded_Area",
+    ):
+        if column in prepared:
+            invalid = pd.to_numeric(prepared[column], errors="coerce").lt(0).sum()
+            if invalid:
+                raise ValueError(f"{column} contains {invalid} negative values")
+            prepared[column] = pd.to_numeric(prepared[column], errors="coerce")
+
+    prepared["Mean_Flood_Duration"] = pd.to_numeric(prepared["Mean_Flood_Duration"], errors="coerce")
+    duration_missing = int(prepared["Mean_Flood_Duration"].isna().sum())
+    median_duration = prepared["Mean_Flood_Duration"].median()
+    prepared["Mean_Flood_Duration"] = prepared["Mean_Flood_Duration"].fillna(median_duration)
+
+    stats = {
+        "impact_rows": len(impact),
+        "area_rows": len(flooded),
+        "prepared_rows": len(prepared),
+        "impact_duplicate_keys": impact_duplicates,
+        "area_duplicate_keys": flooded_duplicates,
+        "matched_rows": int(prepared["district"].notna().sum()),
+        "duration_imputed": duration_missing,
+    }
+    return prepared, stats
+
+
+def prepare_inventory() -> pd.DataFrame:
+    inventory = load_csv("India_Flood_Inventory_v3.csv")
+    inventory = inventory.rename(columns={"Duration(Days)": "duration_days", "Main Cause": "main_cause"})
+    inventory["start_date"] = pd.to_datetime(inventory["Start Date"], errors="coerce", dayfirst=True)
+    inventory["end_date"] = pd.to_datetime(inventory["End Date"], errors="coerce", dayfirst=True)
+    inventory["duration_days"] = pd.to_numeric(inventory["duration_days"], errors="coerce")
+    inventory["duration_days"] = inventory["duration_days"].clip(lower=0)
+
+    return inventory[
+        [
+            "UEI",
+            "start_date",
+            "end_date",
+            "duration_days",
+            "main_cause",
+            "Districts",
+            "State",
+            "Human fatality",
+            "Human injured",
+            "Event Source",
+        ]
+    ].copy()
+
+
+def prepare_dfsi() -> pd.DataFrame:
+    dfsi = load_csv("DFSI.csv")
+    dfsi = dfsi.rename(columns={"State_Name": "state", "DFSI": "dfsi"})
+    dfsi["state"] = dfsi["state"].astype("string").str.strip()
+    dfsi["dfsi"] = pd.to_numeric(dfsi["dfsi"], errors="coerce")
+    dfsi = dfsi.drop(columns=["Unnamed: 0"], errors="ignore")
+    return dfsi
+
+
+def main() -> None:
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+
+    districts, stats = prepare_district_data()
+    inventory = prepare_inventory()
+    dfsi = prepare_dfsi()
+
+    districts.to_csv(PROCESSED_DIR / "district_flood_data.csv", index=False)
+    inventory.to_csv(PROCESSED_DIR / "flood_inventory_clean.csv", index=False)
+    dfsi.to_csv(PROCESSED_DIR / "dfsi_clean.csv", index=False)
+
+    report = [
+        "# Prepared Dataset Report",
+        "",
+        "Generated by `data/prepare_data.py`. Raw source files are never overwritten.",
+        "",
+        "## District data",
+        "",
+        f"- Impact rows: {stats['impact_rows']}",
+        f"- Flooded-area rows: {stats['area_rows']}",
+        f"- Prepared district rows: {stats['prepared_rows']}",
+        f"- Duplicate normalized impact keys removed: {stats['impact_duplicate_keys']}",
+        f"- Duplicate normalized area keys removed: {stats['area_duplicate_keys']}",
+        f"- `Mean_Flood_Duration` values after median imputation: {districts['Mean_Flood_Duration'].notna().sum()}",
+        "",
+        "## Inventory",
+        "",
+        f"- Clean rows: {len(inventory)}",
+        f"- Parseable start dates: {inventory['start_date'].notna().sum()}",
+        f"- Parseable end dates: {inventory['end_date'].notna().sum()}",
+        "",
+        "## Training readiness",
+        "",
+        "- NOT training-ready: no approved binary `flood` target is present.",
+        "- NOT training-ready: rainfall, river level, soil saturation, and elevation are not represented.",
+        "- The cleaned tables must not be used as substitutes for those features or label.",
+        "- The existing synthetic smoke test is for pipeline validation only, not project metrics.",
+    ]
+    (REPO_ROOT / "data" / "prepared_report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
+
+    print("\n".join(report))
+    print(f"\nProcessed tables written to {PROCESSED_DIR.relative_to(REPO_ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

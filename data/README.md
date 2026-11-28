@@ -45,3 +45,102 @@ Run `python data/eda_raw.py` to refresh the generated, factual raw-data profile 
 
 Suggested starting points are listed in the synopsis references: Kaggle flood datasets, India-WRIS, CWC, IMD, NRSC/Bhuvan.
 Check each licence and terms of use before using or redistributing data.
+
+## Preparation status
+
+Run `python data/prepare_data.py` to clean the available district, event, and state data into `data/processed/`.
+The script:
+
+- normalizes district names and outer-merges impact and flooded-area district tables;
+- median-imputes missing `Mean_Flood_Duration`;
+- parses inventory dates and removes impossible negative durations;
+- validates that numeric columns used by preparation are not negative;
+- writes human-reviewable `district_flood_data.csv`, `flood_inventory_clean.csv`, and `dfsi_clean.csv`.
+
+These outputs are **not yet training-ready**. The raw files do not provide the project feature schema
+(`rain_1d`, `rain_3d`, `rain_7d`, `river_level_m`, `soil_saturation`, `elevation_m`) or an approved binary `flood`
+target. Do not derive a target from a heuristic or turn a continuous flooded-area percentage into a label without
+written approval.
+
+## Collected-source status
+
+The new source bundle is stored in `data/raw/Flood data set/`. It contains:
+
+| File | Source | Coverage observed in file | Provenance |
+|---|---|---|---|
+| `CAMELS_IND_All_Catchments.zip` | CAMELS-IND / Zenodo | CC-BY-4.0; 472 peninsular catchments; daily meteorological forcings and observed streamflow for 1980-01-01 to 2020-12-31 | Downloader and download date not recorded; https://doi.org/10.5281/zenodo.14999580 |
+| `rwl_manual_hr_cwc_998_2021_2025.csv` | Central Water Commission | 2024-01-01 to 2025-12-31 in the supplied extract; 2 stations and 2 districts | TODO: record official CWC page, licence and download date |
+| `sm_Bihar_2018.csv` | NWIC-style Bihar soil-moisture extract | Bihar; 2018-06-01 to 2018-12-31; 38 districts | TODO: verify NWIC source URL, licence, downloader and download date |
+| `India_Flood_Inventory_v3 (1).csv` | India Flood Inventory / IFI-Impacts | 1967-07-02 to 2023-09-12; 6,856 parseable starts and ends | TODO: verify source URL and licence |
+| `DFSI (1).csv`, `District_FloodedArea (1).csv` | Existing district summaries | 732-744 district/state rows; no date dimension | Supplementary only; licence and source TODO |
+
+CAMELS-IND licence metadata reports `CC-BY-4.0`. Cite Mangukiya et al. ESSD
+(https://doi.org/10.5194/essd-17-461-2025) when using this source.
+
+### Training-readiness findings
+
+- The supplied CWC extract and IFI inventory do not overlap in time: CWC starts in 2024 and IFI ends in 2023.
+- The Bihar soil extract has no matching Bihar flood events in IFI during 2018.
+- No separate IMD rainfall extract or SRTM 30 m raster was found in the supplied folder.
+- CAMELS-IND supplies catchment precipitation and soil moisture, but it covers Peninsular India and cannot be joined to the Bihar district rows as an observed district-time match.
+- CAMELS-IND supplies catchment elevation attributes, not a district-level SRTM 30 m raster. It is therefore not a safe elevation substitute for every training row.
+- `river_level_m` remains unavailable for the 2018 Bihar candidate because the CWC extract does not cover 2018.
+
+Do not fill these gaps with zero, a mean, a heuristic flood threshold, `Main Cause` text, or flooded-area percentages.
+That would create false positive or negative labels and leak source assumptions into the model.
+
+Run `python data/prepare_training.py` to re-check the overlap and print the blocking report. The script deliberately stops
+unless it finds verified rainfall, river-level, soil-moisture, elevation, and binary-label coverage for the same
+district/time records.
+
+## CAMELS-IND catchment candidate
+
+If catchment-level training is acceptable, run:
+
+```text
+python data/build_camels_training.py
+```
+
+This creates `data/processed/training.csv` with exactly:
+
+```text
+rain_1d,rain_3d,rain_7d,river_level_m,soil_saturation,elevation_m,flood
+```
+
+The source is CAMELS-IND from Zenodo (DOI `10.5281/zenodo.14999580`, CC-BY-4.0); cite
+Mangukiya et al. (https://doi.org/10.5194/essd-17-461-2025). The original downloader and
+download date were not recorded. The output columns are the seven model fields above.
+
+The label encoding is `flood=1` when observed streamflow is at or above that catchment's
+95th-percentile streamflow during the 1980-2004 calibration period, and `flood=0` below it.
+This is an exploratory hydrological indicator, not an official IFI or CWC flood label. The
+rule uses observed CAMELS streamflow discharge, not `Main Cause` text or flooded-area values.
+The resulting class counts are recorded in `data/camels_training_report.md`.
+The generated dataset currently has 2,771,259 rows from 253 catchments: 144,638 positive
+labels (5.22%) and 2,626,621 negative labels (94.78%).
+
+The builder also writes `data/processed/training_metadata.csv`, aligned row-for-row with the
+model CSV and containing `date` and `catchment_id`. It is used only for chronological splitting,
+not as model input. Soil moisture is divided by each catchment's maximum in 1980-2004; later
+values can exceed 1. `river_level_m` is populated with static CAMELS gauge elevation as an
+explicit proxy; it is not observed river water height. Do not interpret this candidate as
+district-level data or use it as an operational flood model.
+
+For model evaluation, train on 1980-2004, validate on 2005-2012, and test on 2013-2020.
+The trainer automatically reads the aligned metadata sidecar when given this `training.csv`:
+
+```text
+python -m ml.src.train --csv data/processed/training.csv
+```
+
+The sidecar is required for chronological evaluation. `--random-split` is available only when
+you intentionally choose a random split for another prepared dataset.
+
+## River-level availability
+
+The supplied CWC file covers 2024-01-01 to 2025-12-31 and does not overlap the CAMELS-IND period of
+1980-01-01 to 2020-12-31. It also contains only 2 stations/districts, while CAMELS-IND uses 472 catchment gauges.
+No discharge-to-gauge-height conversion or CWC-to-CAMELS interpolation was used.
+
+For a complete available-data model schema, the CAMELS builder uses static `gauge_elevation` as `river_level_m`.
+This is explicitly a proxy for the missing river-height time series, not an observed river water-level value.

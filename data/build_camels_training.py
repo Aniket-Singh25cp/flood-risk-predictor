@@ -110,9 +110,7 @@ def build_training_table() -> tuple[pd.DataFrame, pd.DataFrame, dict[str, object
 
         frame["flood"], _ = label_streamflow(frame["observed_streamflow"], frame["date"])
         frame["river_level_m"] = (
-            float(gauge_elevation.loc[gauge_id_int])
-            if gauge_id_int in gauge_elevation.index
-            else np.nan
+            float(gauge_elevation.loc[gauge_id_int]) if gauge_id_int in gauge_elevation.index else np.nan
         )
         frame["elevation_m"] = float(elevation.loc[gauge_id_int]) if gauge_id_int in elevation.index else np.nan
 

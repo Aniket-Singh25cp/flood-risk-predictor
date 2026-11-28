@@ -137,9 +137,7 @@ def main() -> None:
         "district-level IMD rainfall and SRTM 30 m inputs are not present",
     ]
     raise RuntimeError(
-        "training.csv was not generated: "
-        + "; ".join(blockers)
-        + f". Read {REPORT_PATH.relative_to(REPO_ROOT)}."
+        "training.csv was not generated: " + "; ".join(blockers) + f". Read {REPORT_PATH.relative_to(REPO_ROOT)}."
     )
 
 

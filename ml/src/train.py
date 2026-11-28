@@ -103,12 +103,8 @@ def split_data(
     seed: int = 42,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, pd.Series]:
     if metadata is None:
-        X_tr, X_tmp, y_tr, y_tmp = train_test_split(
-            X, y, test_size=0.4, stratify=y, random_state=seed
-        )
-        X_val, X_te, y_val, y_te = train_test_split(
-            X_tmp, y_tmp, test_size=0.5, stratify=y_tmp, random_state=seed
-        )
+        X_tr, X_tmp, y_tr, y_tmp = train_test_split(X, y, test_size=0.4, stratify=y, random_state=seed)
+        X_val, X_te, y_val, y_te = train_test_split(X_tmp, y_tmp, test_size=0.5, stratify=y_tmp, random_state=seed)
         return X_tr, X_val, X_te, y_tr, y_val, y_te
 
     if len(metadata) != len(X) or "date" not in metadata:
@@ -223,9 +219,7 @@ def main() -> None:
             metadata = None
         else:
             if not metadata_path.is_file():
-                ap.error(
-                    f"missing {metadata_path}; provide aligned date metadata or pass --random-split"
-                )
+                ap.error(f"missing {metadata_path}; provide aligned date metadata or pass --random-split")
             metadata = pd.read_csv(metadata_path)
     else:
         ap.error("pass --synthetic or --csv PATH")

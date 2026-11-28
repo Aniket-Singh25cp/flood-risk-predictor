@@ -141,8 +141,7 @@ def main() -> None:
         f"- Prepared district rows: {stats['prepared_rows']}",
         f"- Duplicate normalized impact keys removed: {stats['impact_duplicate_keys']}",
         f"- Duplicate normalized area keys removed: {stats['area_duplicate_keys']}",
-        f"- `Mean_Flood_Duration` values after median imputation: "
-        f"{districts['Mean_Flood_Duration'].notna().sum()}",
+        f"- `Mean_Flood_Duration` values after median imputation: {districts['Mean_Flood_Duration'].notna().sum()}",
         "",
         "## Inventory",
         "",

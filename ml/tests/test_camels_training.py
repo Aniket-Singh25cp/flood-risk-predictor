@@ -16,10 +16,7 @@ def test_training_output_schema():
 
 
 def test_flood_threshold_uses_calibration_period_only():
-    dates = pd.Series(
-        list(pd.date_range("1980-01-01", periods=365))
-        + list(pd.date_range("2005-01-01", periods=2))
-    )
+    dates = pd.Series(list(pd.date_range("1980-01-01", periods=365)) + list(pd.date_range("2005-01-01", periods=2)))
     streamflow = pd.Series(list(range(1, 366)) + [10000.0, 20000.0])
     labels, threshold = label_streamflow(streamflow, dates)
 

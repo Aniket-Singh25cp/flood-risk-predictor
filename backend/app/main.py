@@ -92,6 +92,7 @@ def predict(req: PredictRequest) -> PredictResponse:
         p = heuristic_probability(req.rain_1d, req.rain_3d, req.rain_7d, **optional)
     return PredictResponse(
         probability=round(p, 4),
+        is_flood=predictor.is_flood(p),
         level=level_from_probability(p),
         inputs_used=used,
         model_version=predictor.model_version,
@@ -125,6 +126,7 @@ def risk_map() -> RiskMapResponse:
                 latitude=d["latitude"],
                 longitude=d["longitude"],
                 probability=round(p, 4),
+                is_flood=predictor.is_flood(p),
                 level=level_from_probability(p),
             )
         )

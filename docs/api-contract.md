@@ -9,8 +9,8 @@ Base URL (dev): `http://localhost:8000`. All bodies are JSON. Every risk respons
 | Endpoint | Method | Status | Purpose |
 |---|---|---|---|
 | `/health` | GET | live | Liveness and model version |
-| `/predict` | POST | live (heuristic until the ML model is plugged in) | Probability and risk level |
-| `/risk-map` | GET | live, **mock data** until BW4 | One risk per district for the map |
+| `/predict` | POST | live (uses the model artifact when available; heuristic fallback otherwise) | Probability, threshold classification and risk level |
+| `/risk-map` | GET | live, **sample inputs** until BW4 | One model risk per sample district for the map |
 | `/districts` | GET | live | District list with centre points and elevation for the map |
 | `/trend` | GET | planned (BW4) | Multi-day risk from forecast rainfall |
 | `/history` | GET | planned (BW4) | Past flood events for a district |
@@ -33,25 +33,30 @@ Response 200:
 ```json
 {
   "probability": 0.4281,
+  "is_flood": false,
   "level": "Medium",
   "inputs_used": ["rain_1d", "rain_3d", "rain_7d"],
   "model_version": "heuristic-0.1",
   "disclaimer": "Decision-support estimate. Not an official flood warning."
 }
 ```
-`level` is one of `Low`, `Medium`, `High`, `Severe`. Invalid input returns 422 with FastAPI's error list.
+`probability` remains the model's flood probability. `is_flood` is true when the probability is greater than
+or equal to the loaded artifact's `threshold`; without an artifact, the fallback threshold is 0.5.
+`level` remains one of `Low`, `Medium`, `High`, `Severe` and is a separate severity band. Invalid input
+returns 422 with FastAPI's error list.
 
 ## GET /risk-map
 ```json
 {
   "districts": [
     {"district_id": 1, "name": "Patna", "state": "Bihar", "latitude": 25.59, "longitude": 85.14,
-     "probability": 0.428, "level": "Medium", "mock": true}
+     "probability": 0.428, "is_flood": false, "level": "Medium", "mock": true}
   ],
   "disclaimer": "Decision-support estimate. Not an official flood warning."
 }
 ```
-`mock: true` is removed (or false) once real predictions replace the sample data.
+`mock: true` indicates that the map still uses sample district inputs; the loaded model and its artifact
+threshold are used for each probability and `is_flood` classification when the artifact is available.
 
 ## GET /districts
 Returns a JSON array ordered by district id:

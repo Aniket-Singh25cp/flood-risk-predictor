@@ -3,9 +3,10 @@ from __future__ import annotations
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -15,7 +16,16 @@ from .model import ModelPredictor
 from .models import District
 from .risk import DISCLAIMER, heuristic_probability, level_from_probability
 from .sample_districts import MOCK_RAIN, SAMPLE_DISTRICTS
-from .schemas import DistrictResponse, DistrictRisk, PredictRequest, PredictResponse, RiskMapResponse
+from .schemas import (
+    DistrictResponse,
+    DistrictRisk,
+    HistoryResponse,
+    PredictRequest,
+    PredictResponse,
+    RiskMapResponse,
+    TrendPoint,
+    TrendResponse,
+)
 from .seed import seed_districts
 
 load_dotenv()
@@ -147,3 +157,49 @@ def districts(db: Session = DistrictDB) -> list[DistrictResponse]:
         )
         for row in rows
     ]
+
+
+@app.get("/trend", response_model=TrendResponse)
+def trend(district_id: int, days: int = Query(default=3, ge=1, le=14)) -> TrendResponse:
+    district = next((d for d in SAMPLE_DISTRICTS if d["district_id"] == district_id), None)
+    if district is None:
+        raise HTTPException(status_code=422, detail="district_id must identify a seeded district")
+
+    base_rain = MOCK_RAIN[district_id]
+    series = []
+    for offset in range(days):
+        factor = 0.75 + (0.1 * offset)
+        r1 = round(base_rain[0] * factor, 2)
+        r3 = round(base_rain[1] * factor, 2)
+        r7 = round(base_rain[2] * factor, 2)
+        probability = predictor.predict(
+            {
+                "rain_1d": r1,
+                "rain_3d": r3,
+                "rain_7d": r7,
+                "river_level_m": 0.0,
+                "soil_saturation": 0.0,
+                "elevation_m": district["elevation_m"],
+            }
+        )
+        if probability is None:
+            probability = heuristic_probability(r1, r3, r7, elevation_m=district["elevation_m"])
+        probability = round(min(1.0, max(0.0, probability)), 4)
+        date = (datetime.now(UTC).date() + timedelta(days=offset + 1)).isoformat()
+        series.append(
+            TrendPoint(
+                date=date,
+                probability=probability,
+                level=level_from_probability(probability),
+                is_flood=predictor.is_flood(probability),
+            )
+        )
+    return TrendResponse(series=series, mock=True, disclaimer=DISCLAIMER)
+
+
+@app.get("/history", response_model=HistoryResponse)
+def history(district_id: int) -> HistoryResponse:
+    district = next((d for d in SAMPLE_DISTRICTS if d["district_id"] == district_id), None)
+    if district is None:
+        raise HTTPException(status_code=422, detail="district_id must identify a seeded district")
+    return HistoryResponse(events=[])

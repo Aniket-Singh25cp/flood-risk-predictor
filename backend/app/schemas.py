@@ -55,3 +55,26 @@ class DistrictResponse(BaseModel):
     latitude: float
     longitude: float
     elevation_m: float | None = None
+
+
+class TrendPoint(BaseModel):
+    date: str
+    probability: float = Field(ge=0, le=1)
+    level: str
+    is_flood: bool
+
+
+class TrendResponse(BaseModel):
+    series: list[TrendPoint]
+    mock: bool = True
+    disclaimer: str
+
+
+class HistoryEvent(BaseModel):
+    date: str
+    severity: str
+    source: str
+
+
+class HistoryResponse(BaseModel):
+    events: list[HistoryEvent]

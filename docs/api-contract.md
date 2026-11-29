@@ -12,8 +12,8 @@ Base URL (dev): `http://localhost:8000`. All bodies are JSON. Every risk respons
 | `/predict` | POST | live (uses the model artifact when available; heuristic fallback otherwise) | Probability, threshold classification and risk level |
 | `/risk-map` | GET | live, **sample inputs** until BW4 | One model risk per sample district for the map |
 | `/districts` | GET | live | District list with centre points and elevation for the map |
-| `/trend` | GET | planned (BW4) | Multi-day risk from forecast rainfall |
-| `/history` | GET | planned (BW4) | Past flood events for a district |
+| `/trend` | GET | live, **sample forecast inputs** | Multi-day mock risk trend |
+| `/history` | GET | live, **no verified events loaded** | Past flood events for a district |
 | `/alerts/simulate` | POST | planned (BW5) | Create a mock alert and log it |
 | `/admin/logs` | GET | planned (BW5), `Authorization: Bearer <ADMIN_TOKEN>` | Predictions versus actual outcomes |
 
@@ -76,8 +76,29 @@ Returns a JSON array ordered by district id:
 
 Always show the text label next to the colour (accessibility).
 
+## GET /trend
+Request: `district_id` is required and `days` defaults to 3, from 1 to 14.
+Response 200:
+```json
+{
+  "series": [
+    {"date": "2026-12-01", "probability": 0.31, "level": "Medium", "is_flood": false}
+  ],
+  "mock": true,
+  "disclaimer": "Decision-support estimate. Not an official flood warning."
+}
+```
+`mock: true` indicates sample rainfall inputs, not a live forecast. Unknown districts return 422.
+
+## GET /history
+Request: `district_id` is required.
+Response 200:
+```json
+{"events": []}
+```
+An empty list indicates that no verified historical flood-event source is loaded. Unknown districts
+return 422.
+
 ## Planned shapes (draft, confirm before building)
-- `GET /trend?district_id=1&days=3` -> `{"series": [{"date": "2026-12-01", "probability": 0.31, "level": "Medium"}]}`
-- `GET /history?district_id=1` -> `{"events": [{"date": "2024-08-10", "severity": "High", "source": "..."}]}`
 - `POST /alerts/simulate` `{"district_id": 1, "channel": "sms"}` -> `201 {"alert_id": 7, "status": "simulated"}`
 - `GET /admin/logs?from=&to=&page=` -> `{"rows": [...], "total": 0}`

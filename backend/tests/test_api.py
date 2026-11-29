@@ -130,3 +130,37 @@ def test_districts_returns_seeded_district_locations():
     districts = r.json()
     assert len(districts) >= 3
     assert {"id", "name", "state", "latitude", "longitude", "elevation_m"} <= set(districts[0])
+
+
+def test_trend_returns_requested_mock_series():
+    r = client.get("/trend", params={"district_id": 1, "days": 3})
+
+    assert r.status_code == 200
+    body = r.json()
+    assert body["mock"] is True
+    assert len(body["series"]) == 3
+    assert "Not an official flood warning" in body["disclaimer"]
+    assert all(
+        point["level"] in LEVELS and isinstance(point["is_flood"], bool) and 0 <= point["probability"] <= 1
+        for point in body["series"]
+    )
+
+
+@pytest.mark.parametrize("params", [{"district_id": 1, "days": 0}, {"district_id": 1, "days": 15}])
+def test_trend_rejects_invalid_days(params):
+    assert client.get("/trend", params=params).status_code == 422
+
+
+def test_trend_rejects_unknown_district():
+    assert client.get("/trend", params={"district_id": 999, "days": 3}).status_code == 422
+
+
+def test_history_returns_empty_until_verified_events_exist():
+    r = client.get("/history", params={"district_id": 1})
+
+    assert r.status_code == 200
+    assert r.json() == {"events": []}
+
+
+def test_history_rejects_unknown_district():
+    assert client.get("/history", params={"district_id": 999}).status_code == 422

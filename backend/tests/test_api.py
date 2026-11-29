@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+import backend.app.main as main
 from backend.app.main import app
 from backend.app.risk import LEVELS, level_from_probability
 
@@ -36,6 +37,7 @@ def test_predict_returns_probability_level_and_disclaimer():
     assert r.status_code == 200
     body = r.json()
     assert 0 <= body["probability"] <= 1
+    assert isinstance(body["is_flood"], bool)
     assert body["level"] in LEVELS
     assert "Not an official flood warning" in body["disclaimer"]
     assert body["inputs_used"] == ["rain_1d", "rain_3d", "rain_7d"]
@@ -50,6 +52,17 @@ def test_predict_reports_optional_inputs_used():
         "river_level_m",
         "soil_saturation",
     ]
+
+
+@pytest.mark.parametrize(("probability", "expected"), [(0.79, False), (0.8, True)])
+def test_predict_uses_artifact_threshold_without_changing_probability(monkeypatch, probability, expected):
+    monkeypatch.setattr(main.predictor, "threshold", 0.8)
+    monkeypatch.setattr(main.predictor, "predict", lambda _: probability)
+
+    body = client.post("/predict", json=BASE).json()
+
+    assert body["probability"] == probability
+    assert body["is_flood"] is expected
 
 
 def test_more_rain_never_lowers_probability():
@@ -94,7 +107,16 @@ def test_risk_map_shape_and_mock_flag():
     assert r.status_code == 200
     districts = r.json()["districts"]
     assert len(districts) >= 3
-    assert all(d["mock"] is True and d["level"] in LEVELS for d in districts)
+    assert all(d["mock"] is True and d["level"] in LEVELS and isinstance(d["is_flood"], bool) for d in districts)
+
+
+def test_risk_map_uses_artifact_threshold(monkeypatch):
+    monkeypatch.setattr(main.predictor, "threshold", 0.8)
+    monkeypatch.setattr(main.predictor, "predict", lambda _: 0.8)
+
+    districts = client.get("/risk-map").json()["districts"]
+
+    assert all(d["probability"] == 0.8 and d["is_flood"] is True for d in districts)
 
 
 def test_mock_map_shows_every_risk_level_so_the_ui_can_be_built():

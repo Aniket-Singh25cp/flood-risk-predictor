@@ -24,6 +24,7 @@ class PredictRequest(BaseModel):
 
 class PredictResponse(BaseModel):
     probability: float = Field(ge=0, le=1)
+    is_flood: bool
     level: str
     inputs_used: list[str]
     model_version: str
@@ -37,6 +38,7 @@ class DistrictRisk(BaseModel):
     latitude: float
     longitude: float
     probability: float
+    is_flood: bool
     level: str
     mock: bool = True
 

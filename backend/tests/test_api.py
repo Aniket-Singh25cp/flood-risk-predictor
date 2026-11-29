@@ -7,8 +7,6 @@ from backend.app.risk import LEVELS, level_from_probability
 
 client = TestClient(app)
 
-BASE = {"district_id": 1, "rain_1d": 50, "rain_3d": 120, "rain_7d": 250}
-
 
 def test_root_redirects_to_api_docs():
     r = client.get("/", follow_redirects=False)
@@ -32,8 +30,8 @@ def test_health_allows_frontend_origins(origin):
     assert r.headers["access-control-allow-origin"] == origin
 
 
-def test_predict_returns_probability_level_and_disclaimer():
-    r = client.post("/predict", json=BASE)
+def test_predict_returns_probability_level_and_disclaimer(valid_predict_payload):
+    r = client.post("/predict", json=valid_predict_payload)
     assert r.status_code == 200
     body = r.json()
     assert 0 <= body["probability"] <= 1
@@ -43,8 +41,8 @@ def test_predict_returns_probability_level_and_disclaimer():
     assert body["inputs_used"] == ["rain_1d", "rain_3d", "rain_7d"]
 
 
-def test_predict_reports_optional_inputs_used():
-    r = client.post("/predict", json={**BASE, "river_level_m": 4.2, "soil_saturation": 0.8})
+def test_predict_reports_optional_inputs_used(valid_predict_payload):
+    r = client.post("/predict", json={**valid_predict_payload, "river_level_m": 4.2, "soil_saturation": 0.8})
     assert r.json()["inputs_used"] == [
         "rain_1d",
         "rain_3d",
@@ -55,26 +53,28 @@ def test_predict_reports_optional_inputs_used():
 
 
 @pytest.mark.parametrize(("probability", "expected"), [(0.79, False), (0.8, True)])
-def test_predict_uses_artifact_threshold_without_changing_probability(monkeypatch, probability, expected):
+def test_predict_uses_artifact_threshold_without_changing_probability(
+    monkeypatch, probability, expected, valid_predict_payload
+):
     monkeypatch.setattr(main.predictor, "threshold", 0.8)
     monkeypatch.setattr(main.predictor, "predict", lambda _: probability)
 
-    body = client.post("/predict", json=BASE).json()
+    body = client.post("/predict", json=valid_predict_payload).json()
 
     assert body["probability"] == probability
     assert body["is_flood"] is expected
 
 
-def test_more_rain_never_lowers_probability():
-    low = client.post("/predict", json={**BASE, "rain_1d": 10}).json()["probability"]
-    high = client.post("/predict", json={**BASE, "rain_1d": 200}).json()["probability"]
+def test_more_rain_never_lowers_probability(valid_predict_payload):
+    low = client.post("/predict", json={**valid_predict_payload, "rain_1d": 10}).json()["probability"]
+    high = client.post("/predict", json={**valid_predict_payload, "rain_1d": 200}).json()["probability"]
     assert high >= low
 
 
-@pytest.mark.parametrize("bad", [{"rain_1d": -5}, {"soil_saturation": 1.5}, {"rain_3d": "lots"}])
-def test_predict_rejects_invalid_values(bad):
-    r = client.post("/predict", json={**BASE, **bad})
-    assert r.status_code == 422
+def test_predict_rejects_invalid_values(invalid_predict_payloads):
+    for bad in invalid_predict_payloads:
+        r = client.post("/predict", json=bad)
+        assert r.status_code == 422
 
 
 def test_predict_needs_a_location():

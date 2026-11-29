@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 
 from data.build_camels_training import MODEL_FIELDS, label_streamflow, normalize_soil
@@ -32,9 +34,11 @@ def test_soil_normalization_uses_calibration_maximum():
     assert normalized.tolist() == [0.5, 1.0, 2.5]
 
 
-def test_gauge_elevation_proxy_is_distinct_from_catchment_elevation():
-    gauge_elevations = pd.Series([96.0, 541.0])
-    catchment_elevations = pd.Series([206.6151453, 622.653992])
-    assert gauge_elevations.isna().sum() == 0
-    assert catchment_elevations.isna().sum() == 0
-    assert gauge_elevations.tolist() != catchment_elevations.tolist()
+def test_camels_report_documents_catchment_scope_and_proxy():
+    report_path = Path(__file__).resolve().parents[2] / "data" / "camels_training_report.md"
+    report = report_path.read_text(encoding="utf-8")
+
+    assert "catchment-level" in report
+    assert "not district-level" in report
+    assert "gauge elevation proxy" in report
+    assert "not observed river water height" in report

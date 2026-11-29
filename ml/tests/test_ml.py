@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from ml.src.evaluate import metrics_at_threshold, pick_threshold_for_recall
 from ml.src.features import add_rain_windows
@@ -73,6 +74,17 @@ def test_training_split_uses_metadata_dates():
     assert X_train["feature"].tolist() == [0, 1]
     assert X_validation["feature"].tolist() == [2, 3, 4, 5]
     assert X_test["feature"].tolist() == [6, 7]
+
+
+def test_training_split_rejects_dates_before_supported_period():
+    from ml.src.train import split_data
+
+    X = pd.DataFrame({"feature": [0]})
+    y = pd.Series([0])
+    metadata = pd.DataFrame({"date": ["1979-12-31"]})
+
+    with pytest.raises(ValueError, match="within 1980-01-01 through 2020-12-31"):
+        split_data(X, y, metadata)
 
 
 def test_model_selection_uses_validation_metrics():

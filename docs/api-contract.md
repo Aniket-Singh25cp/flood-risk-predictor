@@ -96,7 +96,7 @@ Response 200:
 ```json
 {"events": []}
 ```
-An empty list indicates that no verified historical flood-event source is loaded. Unknown districts
+An empty list indicates that no approved historical district-flood label source is loaded. Unknown districts
 return 422.
 
 ## Planned shapes (draft, confirm before building)

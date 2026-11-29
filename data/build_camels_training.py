@@ -189,7 +189,7 @@ def write_report(stats: dict[str, object]) -> None:
             "during the 1980-2004 calibration window; later values may exceed 1."
         ),
         "- `elevation_m`: CAMELS catchment `elev_mean`.",
-        "- `river_level_m`: CAMELS static `gauge_elevation` used as an explicit proxy.",
+        "- `river_level_m`: CAMELS static `gauge_elevation` used as a gauge elevation proxy.",
         "- This proxy is in metres but is gauge elevation above a datum, not observed river water height.",
         "",
         "## Class balance",

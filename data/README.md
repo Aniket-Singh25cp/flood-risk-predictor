@@ -9,6 +9,18 @@ Raw datasets are **not committed** (see `.gitignore`). This file records where d
 | `District_FloodedArea.csv` | **TODO: verify source and link** | **TODO: verify licence/terms** | **TODO: record downloader** | **TODO: record download date** | 732 rows x 4 columns; district-level flooded-area percentages. |
 | `DFSI.csv` | **TODO: verify source and link** | **TODO: verify licence/terms** | **TODO: record downloader** | **TODO: record download date** | 744 rows x 3 columns; district/state DFSI values. |
 
+## District-level historical-flood label status
+
+No district-level historical-flood label source is approved for this project. The India Flood
+Inventory extract is an unapproved candidate event inventory: source and licence still need
+verification, and it has no source-provided binary `flood` column. CAMELS-IND is catchment-level
+and cannot serve as district flood history.
+
+Do not invent a flood/non-flood label from `Main Cause`, flooded-area values, human impact,
+duration, DFSI, or catchment streamflow percentiles. Written approval must define the district/date
+key, the positive-label rule, negative-label coverage, source link and licence before historical
+events are loaded or used in training.
+
 ## Expected model features
 
 The raw CSVs should contain or support derivation of:
@@ -110,6 +122,27 @@ rain_1d,rain_3d,rain_7d,river_level_m,soil_saturation,elevation_m,flood
 The source is CAMELS-IND from Zenodo (DOI `10.5281/zenodo.14999580`, CC-BY-4.0); cite
 Mangukiya et al. (https://doi.org/10.5194/essd-17-461-2025). The original downloader and
 download date were not recorded. The output columns are the seven model fields above.
+
+CAMELS-IND is a catchment-level hydrometeorological and attributes dataset for 472 catchments
+in Peninsular India. It is **not** a district flood-history dataset and must not be joined or
+reported as district-level flood observations. Its 95th-percentile observed-streamflow indicator
+is a catchment-level proxy, not an official flood event or district label.
+
+Verified provenance fields:
+
+| Field | CAMELS-IND status |
+|---|---|
+| Publisher/archive | Zenodo, record `14999580` |
+| DOI | `10.5281/zenodo.14999580` |
+| Licence | CC-BY-4.0 |
+| Geographic scope | 472 Peninsular India catchments |
+| Period | 1980-01-01 to 2020-12-31 |
+| Scientific reference | Mangukiya et al., ESSD 17, 461-491 (2025), https://doi.org/10.5194/essd-17-461-2025 |
+| Original downloader | Not recorded in the supplied project files |
+| Original download date | Not recorded in the supplied project files |
+
+Missing provenance fields must remain explicitly unknown until the person who downloaded the
+archive records the downloader and download date. Do not infer or backfill those fields.
 
 The label encoding is `flood=1` when observed streamflow is at or above that catchment's
 95th-percentile streamflow during the 1980-2004 calibration period, and `flood=0` below it.

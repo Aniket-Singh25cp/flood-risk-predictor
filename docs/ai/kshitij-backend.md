@@ -17,9 +17,10 @@ You own `backend/`: endpoints, validation, database, weather client, alerts, adm
 > (happy path, empty table, bad query), then the endpoint, then update the contract. Show me the plan before editing.
 
 **2. Keep the experimental model separate**
-> The CAMELS-IND artifact is a catchment-level experiment, not a district flood model. Keep the deployed
-> district-facing endpoints on their explicitly labelled heuristic until a suitable district-level model
-> and validation are available. Never train on the synthetic map fixture or present its scores as observed risk.
+> The CAMELS-IND artifact is a catchment-level experiment, not a district flood model. The district-facing demo
+> may load the separate synthetic benchmark artifact, but its API/UI must disclose synthetic training labels and
+> assumptions. Never present those scores as observed or validated district risk, and never overwrite
+> `ml/models/model.joblib` with the synthetic benchmark.
 
 **3. Weather client with fallback**
 > Write an Open-Meteo client for daily precipitation for latitude/longitude with a 30-minute in-memory cache, a 5-second

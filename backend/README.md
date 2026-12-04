@@ -9,6 +9,12 @@ pytest backend/tests
   function, `app/sample_districts.py` GeoNames points and synthetic rainfall inputs for the demo map.
 - `app/db.py` SQLAlchemy SQLite setup, `app/models.py` database tables and `app/seed.py` district seed data.
   Tables are created and all 763 demo points are seeded automatically at API startup.
-- `/predict`, `/risk-map`, and `/trend` currently use the heuristic; map and trend rainfall values are synthetic.
-  The CAMELS-IND artifact is experimental and is intentionally not loaded by the district-facing endpoints.
-  Keep `inputs_used` and the decision-support disclaimer in every prediction response.
+- `/predict` and `/risk-map` load the separately named `ml/models/synthetic_demo_model.joblib` artifact when
+  present; it is trained on generated benchmark labels and is not validated against observed district flood
+  outcomes. The API exposes model provenance and assumed optional inputs. A missing demo artifact falls back
+  to the heuristic. Do not overwrite `ml/models/model.joblib` with synthetic training.
+- Generate the ignored demo artifact before the service starts:
+  `python -m ml.src.train --csv data/sample/synthetic_training_benchmark.csv --random-split --demo-model`.
+  For Railway, run this as a build command after dependencies are installed. Do not commit the generated file.
+- `/trend` remains a heuristic trajectory over synthetic rainfall inputs. Keep the decision-support disclaimer
+  and synthetic-data notice visible on all risk screens.

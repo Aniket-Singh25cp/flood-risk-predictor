@@ -2,7 +2,8 @@
 
 Run `python -m ml.src.train --synthetic` to generate an explicitly labeled
 offline benchmark and smoke-test the pipeline. Synthetic data is never saved
-to the production model path. For the CAMELS candidate, pass
+to the production model path. The separate demo artifact is created only with
+`--demo-model`. For the CAMELS candidate, pass
 `--csv data/processed/training.csv`; its aligned `training_metadata.csv`
 provides dates for forward-in-time evaluation.
 """
@@ -27,6 +28,7 @@ FEATURES = ["rain_1d", "rain_3d", "rain_7d", "river_level_m", "soil_saturation",
 SYNTHETIC_PROVENANCE = "synthetic-benchmark-v1"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "model.joblib"
+DEMO_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "synthetic_demo_model.joblib"
 SYNTHETIC_OUTPUT_PATH = REPO_ROOT / "data" / "sample" / "synthetic_training_benchmark.csv"
 TRAIN_END = pd.Timestamp("2004-12-31")
 VALIDATION_START = pd.Timestamp("2005-01-01")
@@ -62,7 +64,7 @@ def make_synthetic(n: int = 4000, flood_rate: float = 0.05, seed: int = 42) -> p
     )
 
 
-def build_models(seed: int = 42, training_rows: int = 100_000) -> dict:
+def build_models(seed: int = 42, training_rows: int = 100_000, include_xgboost: bool = True) -> dict:
     forest_sample_size = min(100_000, training_rows)
     models = {
         "logreg_weighted": Pipeline(
@@ -81,20 +83,21 @@ def build_models(seed: int = 42, training_rows: int = 100_000) -> dict:
             random_state=seed,
         ),
     }
-    try:
-        from xgboost import XGBClassifier
+    if include_xgboost:
+        try:
+            from xgboost import XGBClassifier
 
-        models["xgb_weighted"] = XGBClassifier(
-            n_estimators=200,
-            max_depth=4,
-            learning_rate=0.1,
-            eval_metric="logloss",
-            tree_method="hist",
-            n_jobs=-1,
-            random_state=seed,
-        )
-    except ImportError:  # xgboost optional locally
-        pass
+            models["xgb_weighted"] = XGBClassifier(
+                n_estimators=200,
+                max_depth=4,
+                learning_rate=0.1,
+                eval_metric="logloss",
+                tree_method="hist",
+                n_jobs=-1,
+                random_state=seed,
+            )
+        except ImportError:  # xgboost optional locally
+            pass
     return models
 
 
@@ -155,13 +158,21 @@ def run(
     seed: int = 42,
     save: bool = True,
     metadata: pd.DataFrame | None = None,
+    demo_model: bool = False,
 ) -> dict:
+    synthetic = False
     if "data_provenance" in df.columns:
         provenance = df["data_provenance"]
         if provenance.isna().any() or not provenance.eq(SYNTHETIC_PROVENANCE).all():
             raise ValueError("Training data provenance must be uniformly synthetic-benchmark-v1")
-        if save:
+        synthetic = True
+        if save and not demo_model:
             raise ValueError("Synthetic benchmark data cannot be saved to the production model artifact")
+    elif demo_model:
+        raise ValueError("The synthetic demo model requires synthetic-benchmark-v1 training data")
+
+    if demo_model and not save:
+        raise ValueError("Saving the synthetic demo model requires save=True")
 
     missing_columns = [column for column in [*FEATURES, target] if column not in df.columns]
     if missing_columns:
@@ -183,7 +194,7 @@ def run(
     X_tr, X_val, X_te, y_tr, y_val, y_te = split_data(X, y, metadata, seed)
 
     results, validation_results, fitted = {}, {}, {}
-    models = build_models(seed, len(X_tr))
+    models = build_models(seed, len(X_tr), include_xgboost=not demo_model)
     for name, model in models.items():
         if name == "xgb_weighted":
             model.set_params(scale_pos_weight=(y_tr == 0).sum() / (y_tr == 1).sum())
@@ -195,15 +206,18 @@ def run(
 
     best = select_best_model(validation_results)
     if save:
-        MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        artifact_path = DEMO_MODEL_PATH if demo_model else MODEL_PATH
+        artifact_path.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(
             {
                 "model": fitted[best],
                 "features": FEATURES,
                 "threshold": results[best]["threshold"],
-                "name": best,
+                "name": "synthetic-benchmark-demo-v1" if demo_model else best,
+                "provenance": SYNTHETIC_PROVENANCE if synthetic else None,
+                "feature_defaults": X_tr.median().to_dict(),
             },
-            MODEL_PATH,
+            artifact_path,
         )
     return {"results": results, "best": best}
 
@@ -221,8 +235,15 @@ def main() -> None:
         action="store_true",
         help="use a stratified random split instead of requiring dated sidecar metadata",
     )
+    ap.add_argument(
+        "--demo-model",
+        action="store_true",
+        help="save a clearly synthetic sklearn demo model to a separate artifact path",
+    )
     args = ap.parse_args()
     if args.synthetic:
+        if args.demo_model:
+            ap.error("--demo-model requires the committed synthetic benchmark CSV via --csv")
         df = make_synthetic()
         SYNTHETIC_OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
         df.to_csv(SYNTHETIC_OUTPUT_PATH, index=False)
@@ -242,16 +263,20 @@ def main() -> None:
             metadata = pd.read_csv(metadata_path)
     else:
         ap.error("pass --synthetic or --csv PATH")
+    if args.demo_model and not synthetic:
+        ap.error("--demo-model only accepts synthetic-benchmark-v1 data")
     if synthetic and not args.synthetic:
         print("WARNING: synthetic benchmark data. Metrics are pipeline diagnostics, not project results.")
-    out = run(df, metadata=metadata, save=not synthetic)
+    out = run(df, metadata=metadata, save=not synthetic or args.demo_model, demo_model=args.demo_model)
+    if args.demo_model:
+        print(f"Wrote synthetic demo model to {DEMO_MODEL_PATH.relative_to(REPO_ROOT)}")
     print(
         pd.DataFrame(out["results"])
-        .T[["threshold", "recall", "precision", "f1", "roc_auc", "pr_auc", "fn", "fp"]]
+        .T[["threshold", "recall", "precision", "f1", "roc_auc", "pr_auc", "tp", "fp", "fn", "tn"]]
         .round(3)
         .to_string()
     )
-    print("best by PR-AUC:", out["best"])
+    print("selected on validation PR-AUC:", out["best"])
 
 
 if __name__ == "__main__":

@@ -148,8 +148,8 @@ gh pr create --fill                                  # or click the link git pri
 
 1. **Contract first.** `docs/api-contract.md` is the agreement between backend and frontend. Today `/predict` and `/risk-map` already work with mock data, so Aviral can build the form and the map while Kshitij builds the real database and Aniket trains models.
 2. **Folder ownership.** Stay in your folder (`CODEOWNERS` asks the owner to review changes there). Need something from another area? Open or comment on that person's issue.
-3. **Plug-in order.** Dataset and EDA (Anmol) feed features and models (Aniket); the CAMELS artifact is a catchment-level experiment and is not loaded by district-facing endpoints; the frontend (Aviral) only ever talks to the API.
-4. **Demos.** Demo A at the end of BW3 (form and map working on clearly labelled synthetic inputs and heuristic scoring), demo B at the end of BW5 (feature complete, deployed). Mentor sees both.
+3. **Plug-in order.** Dataset and EDA (Anmol) feed features and models (Aniket); the CAMELS artifact remains a catchment-level experiment, separate from the district-facing synthetic demo model; the frontend (Aviral) only ever talks to the API.
+4. **Demos.** Demo A at the end of BW3 (form and map working on clearly labelled synthetic inputs and scoring), demo B at the end of BW5 (feature complete, deployed). The synthetic benchmark model must never be represented as trained on observed district flood outcomes. Mentor sees both.
 5. **Merge order when several PRs are open:** contract changes, backend, frontend, ML artifact updates.
 
 ---

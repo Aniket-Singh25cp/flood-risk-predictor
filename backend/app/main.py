@@ -12,6 +12,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from .db import Base, SessionLocal, engine, get_db
+from .model import DEMO_MODEL_PATH, ModelPredictor
 from .models import District
 from .risk import DISCLAIMER, MODEL_VERSION, heuristic_probability, level_from_probability
 from .sample_districts import MOCK_RAIN, SAMPLE_DISTRICTS
@@ -31,6 +32,8 @@ load_dotenv()
 
 DistrictDB = Depends(get_db)
 HEURISTIC_FLOOD_THRESHOLD = 0.5
+model_predictor = ModelPredictor(DEMO_MODEL_PATH)
+model_predictor.load()
 
 default_origins = {"http://localhost:5173", "http://127.0.0.1:5173"}
 origins = default_origins | {
@@ -67,7 +70,35 @@ def root() -> RedirectResponse:
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "model_version": MODEL_VERSION}
+    return {"status": "ok", "model_version": model_predictor.model_version}
+
+
+def score_inputs(
+    values: dict[str, float | None],
+) -> tuple[float, float, list[str], str, str | None]:
+    model_probability = model_predictor.predict(values)
+    if model_probability is not None:
+        assumed = [feature for feature in model_predictor.features if values.get(feature) is None]
+        return (
+            model_probability,
+            model_predictor.threshold,
+            assumed,
+            model_predictor.model_version,
+            model_predictor.provenance,
+        )
+
+    optional = {
+        "river_level_m": values.get("river_level_m"),
+        "soil_saturation": values.get("soil_saturation"),
+        "elevation_m": values.get("elevation_m"),
+    }
+    probability = heuristic_probability(
+        float(values["rain_1d"]),
+        float(values["rain_3d"]),
+        float(values["rain_7d"]),
+        **optional,
+    )
+    return probability, HEURISTIC_FLOOD_THRESHOLD, [], MODEL_VERSION, None
 
 
 @app.post("/predict", response_model=PredictResponse)
@@ -78,25 +109,46 @@ def predict(req: PredictRequest) -> PredictResponse:
         "elevation_m": req.elevation_m,
     }
     used = ["rain_1d", "rain_3d", "rain_7d"] + [k for k, v in optional.items() if v is not None]
-    p = heuristic_probability(req.rain_1d, req.rain_3d, req.rain_7d, **optional)
+    values = {
+        "rain_1d": req.rain_1d,
+        "rain_3d": req.rain_3d,
+        "rain_7d": req.rain_7d,
+        **optional,
+    }
+    p, threshold, assumed, version, provenance = score_inputs(values)
     probability = round(p, 4)
     return PredictResponse(
         probability=probability,
-        is_flood=probability >= HEURISTIC_FLOOD_THRESHOLD,
+        threshold=threshold,
+        is_flood=probability >= threshold,
         level=level_from_probability(probability),
         inputs_used=used,
-        model_version=MODEL_VERSION,
+        inputs_assumed=assumed,
+        model_version=version,
+        model_provenance=provenance,
         disclaimer=DISCLAIMER,
     )
 
 
 @app.get("/risk-map", response_model=RiskMapResponse)
 def risk_map() -> RiskMapResponse:
-    """Return illustrative scores for GeoNames points using synthetic rainfall."""
+    """Return synthetic-model estimates for GeoNames points using scenario rainfall."""
     rows = []
+    model_provenance = None
+    map_threshold = HEURISTIC_FLOOD_THRESHOLD
     for d in SAMPLE_DISTRICTS:
         r1, r3, r7 = MOCK_RAIN[d["district_id"]]
-        p = heuristic_probability(r1, r3, r7)
+        values = {
+            "rain_1d": r1,
+            "rain_3d": r3,
+            "rain_7d": r7,
+            "river_level_m": None,
+            "soil_saturation": None,
+            "elevation_m": d["elevation_m"],
+        }
+        p, threshold, assumed, version, provenance = score_inputs(values)
+        map_threshold = threshold
+        model_provenance = provenance or model_provenance
         probability = round(p, 4)
         rows.append(
             DistrictRisk(
@@ -110,12 +162,20 @@ def risk_map() -> RiskMapResponse:
                 rain_3d=r3,
                 rain_7d=r7,
                 probability=probability,
-                is_flood=probability >= HEURISTIC_FLOOD_THRESHOLD,
+                is_flood=probability >= threshold,
                 level=level_from_probability(probability),
+                inputs_assumed=assumed,
+                model_version=version,
                 mock=True,
             )
         )
-    return RiskMapResponse(districts=rows, disclaimer=DISCLAIMER)
+    return RiskMapResponse(
+        districts=rows,
+        threshold=map_threshold,
+        model_version=rows[0].model_version,
+        model_provenance=model_provenance,
+        disclaimer=DISCLAIMER,
+    )
 
 
 @app.get("/districts", response_model=list[DistrictResponse])

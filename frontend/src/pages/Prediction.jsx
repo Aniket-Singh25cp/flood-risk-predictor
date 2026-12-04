@@ -20,7 +20,7 @@ export default function Prediction() {
         <header style={{ marginBottom: 'var(--space-4)', color: '#ffffff' }}>
           <h1 style={{ color: '#ffffff', marginBottom: 4 }}>Flood Risk Prediction</h1>
           <p style={{ color: 'rgba(241, 245, 249, 0.88)', fontSize: '0.9rem' }}>
-            Explore an illustrative heuristic score. This is not a trained district flood model or an official warning.
+            Explore a synthetic-trained model estimate. It is not validated against observed district flood outcomes or an official warning.
           </p>
         </header>
 
@@ -50,7 +50,7 @@ export default function Prediction() {
         {!result && (
           <div className="disclaimer" role="note" style={{ marginTop: 'var(--space-4)', background: 'rgba(255, 251, 235, 0.92)' }}>
             <span className="disclaimer-icon" aria-hidden="true">⚠</span>
-            <span>Decision-support estimate. Not an official flood warning.</span>
+            <span>Synthetic benchmark model. Decision-support estimate only; not an official flood warning or validated district forecast.</span>
           </div>
         )}
       </div>

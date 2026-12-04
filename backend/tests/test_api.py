@@ -8,6 +8,20 @@ from backend.app.risk import LEVELS, level_from_probability
 client = TestClient(app)
 
 
+class SyntheticModelStub:
+    features = ["rain_1d", "rain_3d", "rain_7d", "river_level_m", "soil_saturation", "elevation_m"]
+    model_version = "synthetic-benchmark-demo-v1"
+    provenance = "synthetic-benchmark-v1"
+    threshold = 0.7
+
+    def __init__(self):
+        self.inputs = []
+
+    def predict(self, values):
+        self.inputs.append(values)
+        return 0.82
+
+
 def test_root_redirects_to_api_docs():
     r = client.get("/", follow_redirects=False)
     assert r.status_code in (307, 308)
@@ -18,7 +32,7 @@ def test_health():
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
-    assert r.json()["model_version"] == "heuristic-0.1"
+    assert r.json()["model_version"] == main.model_predictor.model_version
 
 
 @pytest.mark.parametrize(
@@ -42,6 +56,26 @@ def test_predict_returns_probability_level_and_disclaimer(valid_predict_payload)
     assert body["inputs_used"] == ["rain_1d", "rain_3d", "rain_7d"]
 
 
+def test_predict_uses_loaded_synthetic_model_and_exposes_provenance(monkeypatch, valid_predict_payload):
+    model = SyntheticModelStub()
+    monkeypatch.setattr(main, "model_predictor", model)
+    payload = {
+        **valid_predict_payload,
+        "river_level_m": 4.2,
+        "soil_saturation": 0.8,
+        "elevation_m": 53,
+    }
+
+    body = client.post("/predict", json=payload).json()
+
+    assert body["probability"] == 0.82
+    assert body["threshold"] == 0.7
+    assert body["is_flood"] is True
+    assert body["model_version"] == "synthetic-benchmark-demo-v1"
+    assert body["model_provenance"] == "synthetic-benchmark-v1"
+    assert model.inputs[0]["rain_1d"] == valid_predict_payload["rain_1d"]
+
+
 def test_predict_reports_optional_inputs_used(valid_predict_payload):
     r = client.post("/predict", json={**valid_predict_payload, "river_level_m": 4.2, "soil_saturation": 0.8})
     assert r.json()["inputs_used"] == [
@@ -53,8 +87,17 @@ def test_predict_reports_optional_inputs_used(valid_predict_payload):
     ]
 
 
+def test_predict_reports_optional_inputs_filled_from_training_medians(monkeypatch, valid_predict_payload):
+    monkeypatch.setattr(main, "model_predictor", SyntheticModelStub())
+    body = client.post("/predict", json=valid_predict_payload).json()
+
+    assert body["inputs_assumed"] == ["river_level_m", "soil_saturation", "elevation_m"]
+    assert body["model_provenance"] == "synthetic-benchmark-v1"
+
+
 @pytest.mark.parametrize(("probability", "expected"), [(0.49, False), (0.5, True)])
 def test_predict_uses_heuristic_threshold(monkeypatch, probability, expected, valid_predict_payload):
+    monkeypatch.setattr(main.model_predictor, "predict", lambda values: None)
     monkeypatch.setattr(main, "heuristic_probability", lambda *args, **kwargs: probability)
 
     body = client.post("/predict", json=valid_predict_payload).json()
@@ -65,6 +108,7 @@ def test_predict_uses_heuristic_threshold(monkeypatch, probability, expected, va
 
 
 def test_predict_classification_matches_rounded_probability(monkeypatch, valid_predict_payload):
+    monkeypatch.setattr(main.model_predictor, "predict", lambda values: None)
     monkeypatch.setattr(main, "heuristic_probability", lambda *args, **kwargs: 0.49996)
 
     body = client.post("/predict", json=valid_predict_payload).json()
@@ -73,7 +117,8 @@ def test_predict_classification_matches_rounded_probability(monkeypatch, valid_p
     assert body["is_flood"] is True
 
 
-def test_more_rain_never_lowers_probability(valid_predict_payload):
+def test_more_rain_never_lowers_probability(monkeypatch, valid_predict_payload):
+    monkeypatch.setattr(main.model_predictor, "predict", lambda values: None)
     low = client.post("/predict", json={**valid_predict_payload, "rain_1d": 10}).json()["probability"]
     high = client.post("/predict", json={**valid_predict_payload, "rain_1d": 200}).json()["probability"]
     assert high >= low
@@ -136,8 +181,28 @@ def test_risk_map_has_diverse_explicit_rainfall_scenarios():
     assert len({(d["rain_1d"], d["rain_3d"], d["rain_7d"]) for d in districts}) >= 700
 
 
+def test_risk_map_uses_loaded_model_and_exposes_provenance(monkeypatch):
+    model = SyntheticModelStub()
+    monkeypatch.setattr(main, "model_predictor", model)
+
+    response = client.get("/risk-map")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["model_provenance"] == "synthetic-benchmark-v1"
+    assert body["threshold"] == 0.7
+    assert len(model.inputs) == len(body["districts"]) == 763
+    assert all(
+        district["probability"] == 0.82
+        and district["is_flood"] is True
+        and district["model_version"] == "synthetic-benchmark-demo-v1"
+        for district in body["districts"]
+    )
+
+
 @pytest.mark.parametrize(("probability", "expected"), [(0.49, False), (0.5, True)])
 def test_risk_map_uses_heuristic_threshold(monkeypatch, probability, expected):
+    monkeypatch.setattr(main.model_predictor, "predict", lambda values: None)
     monkeypatch.setattr(main, "heuristic_probability", lambda *args, **kwargs: probability)
 
     districts = client.get("/risk-map").json()["districts"]
@@ -146,6 +211,7 @@ def test_risk_map_uses_heuristic_threshold(monkeypatch, probability, expected):
 
 
 def test_risk_map_classification_matches_rounded_probability(monkeypatch):
+    monkeypatch.setattr(main.model_predictor, "predict", lambda values: None)
     monkeypatch.setattr(main, "heuristic_probability", lambda *args, **kwargs: 0.49996)
 
     districts = client.get("/risk-map").json()["districts"]

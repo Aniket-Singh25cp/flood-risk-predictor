@@ -83,6 +83,17 @@ export async function fetchRiskMap() {
   return request('/risk-map');
 }
 
+/** GET /districts */
+export async function fetchDistricts() {
+  return request('/districts');
+}
+
+/** GET /trend */
+export async function fetchTrend(districtId, days = 7) {
+  const params = new URLSearchParams({ district_id: districtId, days });
+  return request(`/trend?${params}`);
+}
+
 /** POST /alerts/simulate (planned BW5 — not live yet) */
 export async function simulateAlert(payload) {
   return request('/alerts/simulate', {

@@ -38,7 +38,7 @@ If the real deadline is earlier than the end of BW6, drop **Should** items first
 | Owner | Area | Priority | Task | Acceptance |
 |---|---|---|---|---|
 | Aniket | ml | Must | ROC-based thresholds and saved model artifact | GIVEN the best model WHEN thresholds are chosen on validation data THEN model.joblib stores model, features, threshold and name, and the test-set report is saved in docs/ |
-| Kshitij | backend | Must | Load the model artifact in /predict and /risk-map | GIVEN ml/models/model.joblib WHEN /predict is called THEN probability comes from the model, model_version changes, and tests still pass; heuristic remains only as a fallback |
+| Kshitij | backend | Must | Keep CAMELS experiment separate from district endpoints | GIVEN the current catchment-level CAMELS artifact WHEN district endpoints are called THEN they continue to use explicitly labelled heuristic scoring and synthetic demo inputs are never treated as training data |
 | Kshitij | backend | Should | Add GET /trend and GET /history | GIVEN a district WHEN the endpoints are called THEN they return the shapes in docs/api-contract.md; contract and tests updated |
 | Aviral | frontend | Should | Historical overlay and multi-day trend chart | GIVEN a selected district WHEN the panel opens THEN past events and the next-days risk chart are shown |
 

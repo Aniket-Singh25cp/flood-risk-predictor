@@ -12,9 +12,8 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from .db import Base, SessionLocal, engine, get_db
-from .model import ModelPredictor
 from .models import District
-from .risk import DISCLAIMER, heuristic_probability, level_from_probability
+from .risk import DISCLAIMER, MODEL_VERSION, heuristic_probability, level_from_probability
 from .sample_districts import MOCK_RAIN, SAMPLE_DISTRICTS
 from .schemas import (
     DistrictResponse,
@@ -31,7 +30,7 @@ from .seed import seed_districts
 load_dotenv()
 
 DistrictDB = Depends(get_db)
-predictor = ModelPredictor()
+HEURISTIC_FLOOD_THRESHOLD = 0.5
 
 default_origins = {"http://localhost:5173", "http://127.0.0.1:5173"}
 origins = default_origins | {
@@ -53,7 +52,6 @@ def initialize_database() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     initialize_database()
-    predictor.load()
     yield
 
 
@@ -69,7 +67,7 @@ def root() -> RedirectResponse:
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "model_version": predictor.model_version}
+    return {"status": "ok", "model_version": MODEL_VERSION}
 
 
 @app.post("/predict", response_model=PredictResponse)
@@ -80,54 +78,26 @@ def predict(req: PredictRequest) -> PredictResponse:
         "elevation_m": req.elevation_m,
     }
     used = ["rain_1d", "rain_3d", "rain_7d"] + [k for k, v in optional.items() if v is not None]
-    elevation_m = req.elevation_m
-    if elevation_m is None and req.district_id is not None:
-        district = next(
-            (d for d in SAMPLE_DISTRICTS if d["district_id"] == req.district_id),
-            None,
-        )
-        if district is not None:
-            elevation_m = district["elevation_m"]
-
-    model_values = {
-        "rain_1d": req.rain_1d,
-        "rain_3d": req.rain_3d,
-        "rain_7d": req.rain_7d,
-        "river_level_m": req.river_level_m or 0.0,
-        "soil_saturation": req.soil_saturation or 0.0,
-        "elevation_m": elevation_m or 0.0,
-    }
-    p = predictor.predict(model_values)
-    if p is None:
-        p = heuristic_probability(req.rain_1d, req.rain_3d, req.rain_7d, **optional)
+    p = heuristic_probability(req.rain_1d, req.rain_3d, req.rain_7d, **optional)
+    probability = round(p, 4)
     return PredictResponse(
-        probability=round(p, 4),
-        is_flood=predictor.is_flood(p),
-        level=level_from_probability(p),
+        probability=probability,
+        is_flood=probability >= HEURISTIC_FLOOD_THRESHOLD,
+        level=level_from_probability(probability),
         inputs_used=used,
-        model_version=predictor.model_version,
+        model_version=MODEL_VERSION,
         disclaimer=DISCLAIMER,
     )
 
 
 @app.get("/risk-map", response_model=RiskMapResponse)
 def risk_map() -> RiskMapResponse:
-    """MOCK data for frontend development. Real per-district predictions arrive in week 4."""
+    """Return illustrative scores for GeoNames points using synthetic rainfall."""
     rows = []
     for d in SAMPLE_DISTRICTS:
         r1, r3, r7 = MOCK_RAIN[d["district_id"]]
-        p = predictor.predict(
-            {
-                "rain_1d": r1,
-                "rain_3d": r3,
-                "rain_7d": r7,
-                "river_level_m": 0.0,
-                "soil_saturation": 0.0,
-                "elevation_m": d["elevation_m"],
-            }
-        )
-        if p is None:
-            p = heuristic_probability(r1, r3, r7, elevation_m=d["elevation_m"])
+        p = heuristic_probability(r1, r3, r7)
+        probability = round(p, 4)
         rows.append(
             DistrictRisk(
                 district_id=d["district_id"],
@@ -135,9 +105,10 @@ def risk_map() -> RiskMapResponse:
                 state=d["state"],
                 latitude=d["latitude"],
                 longitude=d["longitude"],
-                probability=round(p, 4),
-                is_flood=predictor.is_flood(p),
-                level=level_from_probability(p),
+                probability=probability,
+                is_flood=probability >= HEURISTIC_FLOOD_THRESHOLD,
+                level=level_from_probability(probability),
+                mock=True,
             )
         )
     return RiskMapResponse(districts=rows, disclaimer=DISCLAIMER)
@@ -145,7 +116,8 @@ def risk_map() -> RiskMapResponse:
 
 @app.get("/districts", response_model=list[DistrictResponse])
 def districts(db: Session = DistrictDB) -> list[DistrictResponse]:
-    rows = db.query(District).order_by(District.id).all()
+    demo_ids = [district["district_id"] for district in SAMPLE_DISTRICTS]
+    rows = db.query(District).filter(District.id.in_(demo_ids)).order_by(District.id).all()
     return [
         DistrictResponse(
             id=row.id,
@@ -172,18 +144,7 @@ def trend(district_id: int, days: int = Query(default=3, ge=1, le=14)) -> TrendR
         r1 = round(base_rain[0] * factor, 2)
         r3 = round(base_rain[1] * factor, 2)
         r7 = round(base_rain[2] * factor, 2)
-        probability = predictor.predict(
-            {
-                "rain_1d": r1,
-                "rain_3d": r3,
-                "rain_7d": r7,
-                "river_level_m": 0.0,
-                "soil_saturation": 0.0,
-                "elevation_m": district["elevation_m"],
-            }
-        )
-        if probability is None:
-            probability = heuristic_probability(r1, r3, r7, elevation_m=district["elevation_m"])
+        probability = heuristic_probability(r1, r3, r7)
         probability = round(min(1.0, max(0.0, probability)), 4)
         date = (datetime.now(UTC).date() + timedelta(days=offset + 1)).isoformat()
         series.append(
@@ -191,7 +152,7 @@ def trend(district_id: int, days: int = Query(default=3, ge=1, le=14)) -> TrendR
                 date=date,
                 probability=probability,
                 level=level_from_probability(probability),
-                is_flood=predictor.is_flood(probability),
+                is_flood=probability >= HEURISTIC_FLOOD_THRESHOLD,
             )
         )
     return TrendResponse(series=series, mock=True, disclaimer=DISCLAIMER)

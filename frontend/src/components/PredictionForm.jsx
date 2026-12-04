@@ -7,6 +7,8 @@
 import { useState } from 'react';
 import { FIELD_CONFIG, validateForm, buildPayload } from '../utils/validation.js';
 import { submitPrediction } from '../services/predictionService.js';
+import { fetchDistricts } from '../services/api.js';
+import { useApi } from '../hooks/useApi.js';
 import LoadingState from './LoadingState.jsx';
 
 const INITIAL_VALUES = {
@@ -20,14 +22,6 @@ const INITIAL_VALUES = {
   soil_saturation: '',
   elevation_m: '',
 };
-
-// Districts from /risk-map (matches sample_districts.py)
-const KNOWN_DISTRICTS = [
-  { id: 1, name: 'Patna',               state: 'Bihar' },
-  { id: 2, name: 'Kamrup Metropolitan', state: 'Assam' },
-  { id: 3, name: 'Lucknow',             state: 'Uttar Pradesh' },
-  { id: 4, name: 'Ernakulam',           state: 'Kerala' },
-];
 
 function FormField({ name, value, error, onChange }) {
   const cfg = FIELD_CONFIG[name];
@@ -67,6 +61,8 @@ function FormField({ name, value, error, onChange }) {
 }
 
 export default function PredictionForm({ onResult }) {
+  const { data, loading: districtsLoading, error: districtsError } = useApi(fetchDistricts);
+  const districts = data ?? [];
   const [values, setValues] = useState(INITIAL_VALUES);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
@@ -149,14 +145,17 @@ export default function PredictionForm({ onResult }) {
               className="form-select"
               value={values.district_id}
               onChange={e => handleChange('district_id', e.target.value)}
+              disabled={districtsLoading || Boolean(districtsError)}
               aria-required="true"
             >
-              <option value="">— select a district —</option>
-              {KNOWN_DISTRICTS.map(d => (
+              <option value="">{districtsLoading ? 'Loading district points…' : '— select a district —'}</option>
+              {districts.map(d => (
                 <option key={d.id} value={d.id}>{d.name} ({d.state})</option>
               ))}
             </select>
-            <span className="form-hint">District list expands when backend /districts endpoint goes live (BW2)</span>
+            {districtsError
+              ? <span className="form-error" role="alert">Could not load district points. Enter coordinates instead.</span>
+              : <span className="form-hint">Scores are illustrative heuristic estimates, not trained district predictions.</span>}
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
@@ -219,7 +218,7 @@ export default function PredictionForm({ onResult }) {
       {/* Optional fields */}
       <fieldset style={{ border: 'none', padding: 0, marginBottom: 24 }}>
         <legend style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--color-text-primary)', marginBottom: 4 }}>
-          Additional data <span style={{ color: 'var(--color-text-muted)', fontWeight: 400, fontSize: '0.8125rem' }}>(optional — improves accuracy)</span>
+          Additional data <span style={{ color: 'var(--color-text-muted)', fontWeight: 400, fontSize: '0.8125rem' }}>(optional — affects the heuristic score)</span>
         </legend>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 10 }}>
           {['river_level_m', 'soil_saturation', 'elevation_m'].map(name => (

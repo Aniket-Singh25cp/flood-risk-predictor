@@ -71,7 +71,7 @@ function DistrictMarker({ district }) {
           </div>
           {district.mock && (
             <div style={{ fontSize: '0.6875rem', color: '#92400e', background: '#fef3c7', padding: '3px 6px', borderRadius: 4, textAlign: 'center' }}>
-              Sample data — not live observation
+              Synthetic inputs — illustrative scores, not live conditions
             </div>
           )}
           <div style={{ fontSize: '0.6875rem', color: '#6b7280', marginTop: 8, lineHeight: 1.4 }}>
@@ -91,7 +91,11 @@ export default function RiskMap({ data, loading, error, onRetry, height = 500 })
       {/* Mock data notice */}
       {isMock && !loading && !error && (
         <div style={{ position: 'absolute', top: 10, left: 10, zIndex: 1000 }}>
-          <span className="mock-notice">⚠ Sample district data</span>
+          <span className="mock-notice">
+            ⚠ <a href="https://www.geonames.org/export/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
+              GeoNames ADM2 points (CC BY 4.0); synthetic inputs
+            </a>
+          </span>
         </div>
       )}
 

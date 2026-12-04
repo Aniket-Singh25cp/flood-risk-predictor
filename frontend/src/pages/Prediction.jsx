@@ -17,7 +17,7 @@ export default function Prediction() {
     <main className="page-content">
       <header className="page-header">
         <h1>Flood Risk Prediction</h1>
-        <p>Enter district environmental data to get a flood probability estimate from the heuristic model.</p>
+        <p>Explore an illustrative heuristic score. This is not a trained district flood model or an official warning.</p>
       </header>
 
       <div className="form-page">

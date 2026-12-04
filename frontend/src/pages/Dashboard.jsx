@@ -2,7 +2,6 @@
  * Dashboard.jsx — Main dashboard page.
  */
 
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi } from '../hooks/useApi.js';
 import { getRiskMapData } from '../services/riskMapService.js';
@@ -36,7 +35,6 @@ function DistrictRiskRow({ d }) {
 
 export default function Dashboard() {
   const { data, loading, error, refetch } = useApi(getRiskMapData);
-  const [now] = useState(() => new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
 
   const districts    = data?.districts ?? [];
   const highCount    = districts.filter(d => d.level === 'High').length;
@@ -49,14 +47,14 @@ export default function Dashboard() {
       <header className="page-header">
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h1>Flood Monitoring Dashboard</h1>
-            <p>District-level flood probability across India — decision-support tool for monitoring and planning.</p>
+            <h1>Flood Risk Demo Dashboard</h1>
+            <p>Illustrative heuristic scores at GeoNames ADM2 points using synthetic rainfall—not live conditions or official district boundaries.</p>
           </div>
           {!loading && !error && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              {isMock && <span className="mock-notice">Sample data</span>}
+              {isMock && <span className="mock-notice">Synthetic demo inputs</span>}
               <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                Updated {now}
+                Illustrative dataset
               </span>
             </div>
           )}
@@ -66,30 +64,30 @@ export default function Dashboard() {
       {/* Summary cards */}
       <div className="stats-grid">
         <StatCard
-          label="Districts monitored"
+          label="Demo locations"
           value={loading ? null : districts.length}
-          sub="Current dataset"
+          sub="GeoNames ADM2 points"
           accent="navy"
           loading={loading}
         />
         <StatCard
-          label="High-risk districts"
+          label="High-score locations"
           value={loading ? null : highCount}
           sub="Level: High"
           accent="high"
           loading={loading}
         />
         <StatCard
-          label="Severe-risk districts"
+          label="Severe-score locations"
           value={loading ? null : severeCount}
           sub="Level: Severe"
           accent="severe"
           loading={loading}
         />
         <StatCard
-          label="Prediction status"
-          value={loading ? null : error ? 'Offline' : 'Live'}
-          sub={error ? 'API unavailable' : 'Heuristic model v0.1'}
+          label="Scoring status"
+          value={loading ? null : error ? 'Offline' : 'Demo'}
+          sub={error ? 'API unavailable' : 'Synthetic inputs + heuristic'}
           accent={error ? 'severe' : 'low'}
           loading={loading}
         />
@@ -102,7 +100,7 @@ export default function Dashboard() {
           {/* Map */}
           <div className="card">
             <div className="card-header">
-              <span className="card-title">India — Flood Risk Map</span>
+              <span className="card-title">India — Illustrative Demo Map</span>
               <Link to="/risk-map" className="btn btn-sm btn-secondary">Full map →</Link>
             </div>
             <div style={{ padding: 0 }}>
@@ -118,10 +116,10 @@ export default function Dashboard() {
             <div className="card">
               <div className="card-header">
                 <span className="card-title">District Risk Summary</span>
-                {isMock && <span className="mock-notice">Sample data</span>}
+                {isMock && <span className="mock-notice">Synthetic demo scores</span>}
               </div>
               <div className="data-table-wrap">
-                <table className="data-table" aria-label="Current district risk levels">
+                <table className="data-table" aria-label="Illustrative demo scores by GeoNames point">
                   <thead>
                     <tr>
                       <th scope="col">District</th>
@@ -172,7 +170,7 @@ export default function Dashboard() {
           {!loading && !error && districts.length > 0 && (
             <div className="card">
               <div className="card-header">
-                <span className="card-title">Risk Indicators</span>
+                <span className="card-title">Illustrative Scores</span>
               </div>
               <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {districts.map(d => (

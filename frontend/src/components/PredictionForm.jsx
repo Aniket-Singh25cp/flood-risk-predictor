@@ -4,9 +4,10 @@
  * Fields and ranges match docs/api-contract.md and backend/app/schemas.py.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FIELD_CONFIG, validateForm, buildPayload } from '../utils/validation.js';
+import { readPredictionPrefill } from '../utils/predictionRoute.js';
 import { submitPrediction } from '../services/predictionService.js';
 import { fetchDistricts } from '../services/api.js';
 import { useApi } from '../hooks/useApi.js';
@@ -63,21 +64,30 @@ function FormField({ name, value, error, onChange }) {
 
 export default function PredictionForm({ onResult }) {
   const [searchParams] = useSearchParams();
-  const initialDistrictId = searchParams.get('district_id') ?? '';
   const { data, loading: districtsLoading, error: districtsError } = useApi(fetchDistricts);
-  const districts = data ?? [];
-  const [values, setValues] = useState({ ...INITIAL_VALUES, district_id: initialDistrictId });
+  const districts = useMemo(() => data ?? [], [data]);
+  const [values, setValues] = useState(() => readPredictionPrefill(searchParams));
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [locationMode, setLocationMode] = useState('district');
+  const hasScenarioPrefill = ['rain_1d', 'rain_3d', 'rain_7d'].some(field => searchParams.has(field));
 
   useEffect(() => {
-    if (initialDistrictId) {
-      setLocationMode('district');
-      setValues(v => ({ ...v, district_id: initialDistrictId }));
-    }
-  }, [initialDistrictId]);
+    setValues(readPredictionPrefill(searchParams));
+    setLocationMode('district');
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (!values.district_id || !districts.length) return;
+    const district = districts.find(item => String(item.id) === values.district_id);
+    if (district?.elevation_m === null || district?.elevation_m === undefined) return;
+    setValues(current => (
+      current.elevation_m === ''
+        ? { ...current, elevation_m: String(district.elevation_m) }
+        : current
+    ));
+  }, [districts, values.district_id]);
 
   function handleChange(name, value) {
     setValues(v => ({ ...v, [name]: value }));
@@ -103,7 +113,15 @@ export default function PredictionForm({ onResult }) {
     try {
       const payload = buildPayload(formValues);
       const result  = await submitPrediction(payload);
-      onResult(result, payload);
+      const selectedDistrict = locationMode === 'district'
+        ? districts.find(district => String(district.id) === String(formValues.district_id))
+        : null;
+      const locationLabel = selectedDistrict
+        ? `${selectedDistrict.name}, ${selectedDistrict.state}`
+        : locationMode === 'latlon'
+          ? `Coordinates ${Number(formValues.latitude).toFixed(3)}°, ${Number(formValues.longitude).toFixed(3)}°`
+          : null;
+      onResult(result, payload, locationLabel);
     } catch (err) {
       setSubmitError(err);
       onResult(null, null);
@@ -121,10 +139,16 @@ export default function PredictionForm({ onResult }) {
 
   return (
     <form onSubmit={handleSubmit} onReset={handleReset} noValidate aria-label="Flood risk prediction form">
+      {hasScenarioPrefill && (
+        <p className="predict-prefill-note" role="status">
+          Map scenario loaded. Review or edit its rainfall values before running the estimate.
+        </p>
+      )}
+
       {/* Location section */}
-      <fieldset style={{ border: 'none', padding: 0, marginBottom: 20 }}>
+      <fieldset className="predict-section">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
-          <legend style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--color-navy)', margin: 0 }}>
+          <legend className="predict-section-title">
             Domain / Location <span style={{ color: 'var(--color-error)' }}>*</span>
           </legend>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -165,7 +189,7 @@ export default function PredictionForm({ onResult }) {
             </select>
             {districtsError
               ? <span className="form-error" role="alert">Could not load district points. Enter coordinates instead.</span>
-              : <span className="form-hint">Uses a synthetic-trained demo model, not verified district flood observations.</span>}
+              : <span className="form-hint">Choose a district or use coordinates for this scenario.</span>}
           </div>
         ) : (
           <div className="predict-grid-2">
@@ -214,8 +238,8 @@ export default function PredictionForm({ onResult }) {
       </fieldset>
 
       {/* Rainfall section — 3-column grid filling the page */}
-      <fieldset style={{ border: 'none', padding: 0, marginBottom: 20 }}>
-        <legend style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--color-navy)', marginBottom: 10 }}>
+      <fieldset className="predict-section">
+        <legend className="predict-section-title">
           Rainfall Forcing <span style={{ color: 'var(--color-error)' }}>*</span>
         </legend>
         <div className="predict-grid-3">
@@ -226,8 +250,8 @@ export default function PredictionForm({ onResult }) {
       </fieldset>
 
       {/* Optional fields — 3-column grid filling the page */}
-      <fieldset style={{ border: 'none', padding: 0, marginBottom: 22 }}>
-        <legend style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--color-navy)', marginBottom: 10 }}>
+      <fieldset className="predict-section">
+        <legend className="predict-section-title">
           Hydrological &amp; Terrain <span style={{ color: 'var(--color-text-secondary)', fontWeight: 400, fontSize: '0.8125rem' }}>(optional)</span>
         </legend>
         <div className="predict-grid-3">
@@ -236,7 +260,7 @@ export default function PredictionForm({ onResult }) {
           ))}
         </div>
         <p className="form-hint">
-          Blank optional inputs use medians from the synthetic training benchmark.
+          Leave unknown optional values blank to use the model defaults.
         </p>
       </fieldset>
 
@@ -258,15 +282,14 @@ export default function PredictionForm({ onResult }) {
       )}
 
       {/* Actions */}
-      <div style={{ display: 'flex', gap: 10 }}>
+      <div className="predict-actions">
         <button
           type="submit"
           className="btn btn-primary btn-lg"
           disabled={loading}
           aria-busy={loading}
-          style={{ flex: 1, maxWidth: 320 }}
         >
-          {loading ? <LoadingState inline message="Calculating estimate…" /> : 'Run Model Estimate'}
+          {loading ? <LoadingState inline message="Calculating estimate…" /> : 'Generate estimate'}
         </button>
         <button type="reset" className="btn btn-secondary btn-lg" disabled={loading}>
           Clear

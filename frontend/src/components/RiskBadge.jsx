@@ -6,10 +6,16 @@
 
 import { riskClass, riskLabel, riskAriaLabel } from '../utils/riskUtils.js';
 
-export default function RiskBadge({ level, probability, size = 'md' }) {
+export default function RiskBadge({
+  level,
+  probability,
+  size = 'md',
+  scoreLabel = 'probability',
+  levelLabel = 'flood risk',
+}) {
   const cls = riskClass(level);
   const label = riskLabel(level);
-  const ariaLabel = riskAriaLabel(level, probability);
+  const ariaLabel = riskAriaLabel(level, probability, scoreLabel, levelLabel);
 
   return (
     <span

@@ -14,6 +14,7 @@ import { riskColor, riskLabel, formatProbability, RISK_LEVELS } from '../utils/r
 import RiskBadge from './RiskBadge.jsx';
 import LoadingState from './LoadingState.jsx';
 import ErrorState from './ErrorState.jsx';
+import { buildPredictHref } from '../utils/predictionRoute.js';
 
 import L from 'leaflet';
 delete L.Icon.Default.prototype._getIconUrl;
@@ -68,7 +69,7 @@ function DistrictMarker({ district, isSelected, onSelect }) {
   const color = riskColor(district.level);
   const level = riskLabel(district.level);
   const pct   = formatProbability(district.probability);
-  const scoreLabel = district.model_version === 'heuristic-0.1' ? 'Heuristic score' : 'Model score';
+  const scoreLabel = 'Scenario score';
 
   return (
     <CircleMarker
@@ -84,7 +85,7 @@ function DistrictMarker({ district, isSelected, onSelect }) {
         weight:      isSelected ? 2.5 : 1,
         opacity:     1,
       }}
-      aria-label={`${district.name}, ${district.state}: ${level} risk, ${scoreLabel.toLowerCase()} ${pct}`}
+      aria-label={`${district.name}, ${district.state}: ${level} scenario level, ${scoreLabel.toLowerCase()} ${pct}`}
     >
       <Popup>
         <div style={{ minWidth: 195, fontFamily: 'var(--font-sans)' }}>
@@ -95,30 +96,34 @@ function DistrictMarker({ district, isSelected, onSelect }) {
             {district.state}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <span style={{ fontSize: '0.8125rem', color: '#374151' }}>Risk level</span>
-            <RiskBadge level={district.level} />
+            <span style={{ fontSize: '0.8125rem', color: '#374151' }}>Scenario level</span>
+            <RiskBadge
+              level={district.level}
+              scoreLabel="scenario score"
+              levelLabel="scenario level"
+            />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
             <span style={{ fontSize: '0.8125rem', color: '#374151' }}>{scoreLabel}</span>
             <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{pct}</span>
           </div>
           <div style={{ fontSize: '0.75rem', color: '#374151', marginBottom: 8 }}>
-            Synthetic rain (mm): 1d {district.rain_1d} · 3d {district.rain_3d} · 7d {district.rain_7d}
+            Scenario rainfall (mm): 1d {district.rain_1d} · 3d {district.rain_3d} · 7d {district.rain_7d}
           </div>
           {district.inputs_assumed?.length > 0 && (
             <div style={{ fontSize: '0.6875rem', color: '#92400e', marginBottom: 8 }}>
-              Synthetic training-set medians used for: {district.inputs_assumed.join(', ')}
+              Model defaults used for: {district.inputs_assumed.join(', ')}
             </div>
           )}
           <Link
-            to={`/predict?district_id=${district.district_id}`}
+            to={buildPredictHref(district)}
             className="btn btn-sm btn-primary"
             style={{ width: '100%', justifyContent: 'center', color: '#fff', marginBottom: 6 }}
           >
-            Simulate in Predictor →
+            Run this scenario →
           </Link>
           <div style={{ fontSize: '0.6875rem', color: '#6b7280', lineHeight: 1.35 }}>
-            Decision-support estimate. Not an official flood warning.
+            Generated inputs, not local measurements.
           </div>
         </div>
       </Popup>
@@ -203,7 +208,7 @@ export default function RiskMap({
               <span aria-hidden="true">{legendOpen ? '▴' : '▾'}</span>
             </button>
             {legendOpen && (
-              <div id="gis-legend-dropdown" className="gis-widget-dropdown" role="note" aria-label="Flood risk legend">
+              <div id="gis-legend-dropdown" className="gis-widget-dropdown" role="note" aria-label="Scenario score bands">
                 {RISK_LEVELS.map(level => (
                   <div key={level} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 0', gap: 12 }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
@@ -250,7 +255,7 @@ export default function RiskMap({
                       <div style={{ fontWeight: 600 }}>{d.name}</div>
                       <div className="text-xs text-muted">{d.state}</div>
                     </div>
-                    <RiskBadge level={d.level} />
+                    <RiskBadge level={d.level} levelLabel="scenario level" />
                   </button>
                 ))}
               </div>
@@ -312,30 +317,34 @@ export default function RiskMap({
               ✕
             </button>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <RiskBadge level={selectedDistrict.level} probability={selectedDistrict.probability} size="lg" />
-            <span className="text-xs text-muted">
-              {selectedDistrict.rainfall_scenario?.replace('synthetic-', 'Synthetic ') ?? 'Scenario'}
+          <div className="gis-inspector-score">
+            <RiskBadge level={selectedDistrict.level} scoreLabel="scenario score" levelLabel="scenario level" />
+            <span>
+              Scenario score <strong>{formatProbability(selectedDistrict.probability)}</strong>
             </span>
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, background: 'var(--color-surface-subtle)', padding: 6, borderRadius: 4, marginBottom: 10 }}>
+          <div className="gis-inspector-input-title">Inputs behind scenario score</div>
+          <div className="gis-inspector-inputs" aria-label="Scenario rainfall inputs">
             <div><span className="text-muted">1d:</span> <strong>{selectedDistrict.rain_1d} mm</strong></div>
             <div><span className="text-muted">3d:</span> <strong>{selectedDistrict.rain_3d} mm</strong></div>
             <div><span className="text-muted">7d:</span> <strong>{selectedDistrict.rain_7d} mm</strong></div>
           </div>
+          <p className="gis-inspector-note">
+            Generated rainfall scenario, not a local measurement or forecast.
+          </p>
           <Link
-            to={`/predict?district_id=${selectedDistrict.district_id}`}
+            to={buildPredictHref(selectedDistrict)}
             className="btn btn-sm btn-primary"
             style={{ width: '100%', justifyContent: 'center' }}
           >
-            Simulate in Predictor →
+            Run this scenario →
           </Link>
         </div>
       )}
 
       {/* Bottom-right CWC-style Layer Filter Checkbox Panel */}
       {!loading && !error && (
-        <div className="gis-layer-panel" role="group" aria-label="Filter map by risk level">
+        <div className="gis-layer-panel" role="group" aria-label="Filter map by scenario level">
           {RISK_LEVELS.map(level => (
             <label key={level} className="gis-layer-row">
               <span className="gis-layer-check">
@@ -348,7 +357,7 @@ export default function RiskMap({
                   style={{ width: 10, height: 10, borderRadius: '50%', background: riskColor(level), display: 'inline-block', flexShrink: 0 }}
                   aria-hidden="true"
                 />
-                <span>{level} risk</span>
+                <span>{level} scenario</span>
               </span>
               <span className="text-xs text-muted">{countsByLevel[level]}</span>
             </label>
@@ -382,7 +391,7 @@ export default function RiskMap({
         zoomControl={false}
         style={{ height: '100%', width: '100%' }}
         scrollWheelZoom
-        aria-label="India flood risk map"
+        aria-label="India scenario score map"
       >
         <ZoomControl position="topright" />
         <TileLayer

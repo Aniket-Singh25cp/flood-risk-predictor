@@ -1,42 +1,68 @@
-"""A few sample districts so the frontend map can be built before the real district dataset exists.
+"""GeoNames district points with synthetic weather inputs for the demo map."""
 
-Coordinates are approximate city/district centres. Kshitij replaces this with the database table in week 2.
-"""
+from __future__ import annotations
 
-SAMPLE_DISTRICTS = [
-    {
-        "district_id": 1,
-        "name": "Patna",
-        "state": "Bihar",
-        "latitude": 25.59,
-        "longitude": 85.14,
-        "elevation_m": 53,
-    },
-    {
-        "district_id": 2,
-        "name": "Kamrup Metropolitan",
-        "state": "Assam",
-        "latitude": 26.14,
-        "longitude": 91.74,
-        "elevation_m": 55,
-    },
-    {
-        "district_id": 3,
-        "name": "Lucknow",
-        "state": "Uttar Pradesh",
-        "latitude": 26.85,
-        "longitude": 80.95,
-        "elevation_m": 123,
-    },
-    {
-        "district_id": 4,
-        "name": "Ernakulam",
-        "state": "Kerala",
-        "latitude": 9.98,
-        "longitude": 76.28,
-        "elevation_m": 8,
-    },
-]
+import csv
+from pathlib import Path
 
-# Fixed mock rainfall per district (mm) so the demo map shows all four colours. Not real data.
-MOCK_RAIN = {1: (60, 140, 300), 2: (120, 260, 480), 3: (10, 30, 70), 4: (80, 170, 330)}
+DEMO_DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "sample" / "indian_admin2_demo.csv"
+
+
+def load_demo_districts() -> list[dict[str, int | float | str | None]]:
+    if not DEMO_DATA_PATH.is_file():
+        raise FileNotFoundError(f"Demo district data is missing: {DEMO_DATA_PATH}")
+
+    districts = []
+    with DEMO_DATA_PATH.open(encoding="utf-8", newline="") as source:
+        reader = csv.DictReader(source)
+        required = {
+            "district_id",
+            "geonames_id",
+            "name",
+            "state",
+            "latitude",
+            "longitude",
+            "elevation_m",
+            "rain_1d",
+            "rain_3d",
+            "rain_7d",
+            "synthetic_inputs",
+        }
+        if not required.issubset(reader.fieldnames or []):
+            missing = sorted(required - set(reader.fieldnames or []))
+            raise ValueError(f"Demo district data is missing columns: {missing}")
+
+        for row in reader:
+            if row["synthetic_inputs"].lower() != "true":
+                raise ValueError("Demo map inputs must be explicitly marked synthetic")
+            districts.append(
+                {
+                    "district_id": int(row["district_id"]),
+                    "geonames_id": int(row["geonames_id"]),
+                    "name": row["name"],
+                    "state": row["state"],
+                    "latitude": float(row["latitude"]),
+                    "longitude": float(row["longitude"]),
+                    "elevation_m": float(row["elevation_m"]) if row["elevation_m"] else None,
+                    "rain_1d": float(row["rain_1d"]),
+                    "rain_3d": float(row["rain_3d"]),
+                    "rain_7d": float(row["rain_7d"]),
+                }
+            )
+
+    if not districts:
+        raise ValueError("Demo district data is empty")
+    if len({district["district_id"] for district in districts}) != len(districts):
+        raise ValueError("Demo district IDs must be unique")
+    return districts
+
+
+SAMPLE_DISTRICTS = load_demo_districts()
+MOCK_RAIN = {
+    district["district_id"]: (
+        float(district["rain_1d"]),
+        float(district["rain_3d"]),
+        float(district["rain_7d"]),
+    )
+    for district in SAMPLE_DISTRICTS
+}

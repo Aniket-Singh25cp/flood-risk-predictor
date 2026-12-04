@@ -95,11 +95,11 @@ export function ProbabilityChart({ data }) {
         <ReferenceLine y={0.50} stroke="#ea580c" strokeDasharray="4 4" strokeOpacity={0.7} />
         <ReferenceLine y={0.75} stroke="#dc2626" strokeDasharray="4 4" strokeOpacity={0.7} />
         <Tooltip
-          formatter={v => [`${Math.round(v * 100)}%`, 'Flood probability']}
+          formatter={v => [`${Math.round(v * 100)}%`, 'Heuristic score']}
           labelFormatter={formatDate}
           contentStyle={CUSTOM_TOOLTIP_STYLE}
         />
-        <Line type="monotone" dataKey="probability" name="Flood probability" stroke="#475569" strokeWidth={2.5} dot={<CustomDot />} activeDot={{ r: 6 }} />
+        <Line type="monotone" dataKey="probability" name="Heuristic score" stroke="#475569" strokeWidth={2.5} dot={<CustomDot />} activeDot={{ r: 6 }} />
       </LineChart>
     </ResponsiveContainer>
   );

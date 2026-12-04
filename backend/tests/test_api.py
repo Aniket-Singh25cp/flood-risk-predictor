@@ -18,6 +18,7 @@ def test_health():
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
+    assert r.json()["model_version"] == "heuristic-0.1"
 
 
 @pytest.mark.parametrize(
@@ -52,17 +53,24 @@ def test_predict_reports_optional_inputs_used(valid_predict_payload):
     ]
 
 
-@pytest.mark.parametrize(("probability", "expected"), [(0.79, False), (0.8, True)])
-def test_predict_uses_artifact_threshold_without_changing_probability(
-    monkeypatch, probability, expected, valid_predict_payload
-):
-    monkeypatch.setattr(main.predictor, "threshold", 0.8)
-    monkeypatch.setattr(main.predictor, "predict", lambda _: probability)
+@pytest.mark.parametrize(("probability", "expected"), [(0.49, False), (0.5, True)])
+def test_predict_uses_heuristic_threshold(monkeypatch, probability, expected, valid_predict_payload):
+    monkeypatch.setattr(main, "heuristic_probability", lambda *args, **kwargs: probability)
 
     body = client.post("/predict", json=valid_predict_payload).json()
 
     assert body["probability"] == probability
     assert body["is_flood"] is expected
+    assert body["model_version"] == "heuristic-0.1"
+
+
+def test_predict_classification_matches_rounded_probability(monkeypatch, valid_predict_payload):
+    monkeypatch.setattr(main, "heuristic_probability", lambda *args, **kwargs: 0.49996)
+
+    body = client.post("/predict", json=valid_predict_payload).json()
+
+    assert body["probability"] == 0.5
+    assert body["is_flood"] is True
 
 
 def test_more_rain_never_lowers_probability(valid_predict_payload):
@@ -106,17 +114,28 @@ def test_risk_map_shape_and_mock_flag():
     r = client.get("/risk-map")
     assert r.status_code == 200
     districts = r.json()["districts"]
-    assert len(districts) >= 3
+    assert len(districts) == 763
     assert all(d["mock"] is True and d["level"] in LEVELS and isinstance(d["is_flood"], bool) for d in districts)
+    assert {district["district_id"] for district in districts} == {
+        district["id"] for district in client.get("/districts").json()
+    }
 
 
-def test_risk_map_uses_artifact_threshold(monkeypatch):
-    monkeypatch.setattr(main.predictor, "threshold", 0.8)
-    monkeypatch.setattr(main.predictor, "predict", lambda _: 0.8)
+@pytest.mark.parametrize(("probability", "expected"), [(0.49, False), (0.5, True)])
+def test_risk_map_uses_heuristic_threshold(monkeypatch, probability, expected):
+    monkeypatch.setattr(main, "heuristic_probability", lambda *args, **kwargs: probability)
 
     districts = client.get("/risk-map").json()["districts"]
 
-    assert all(d["probability"] == 0.8 and d["is_flood"] is True for d in districts)
+    assert all(d["probability"] == probability and d["is_flood"] is expected for d in districts)
+
+
+def test_risk_map_classification_matches_rounded_probability(monkeypatch):
+    monkeypatch.setattr(main, "heuristic_probability", lambda *args, **kwargs: 0.49996)
+
+    districts = client.get("/risk-map").json()["districts"]
+
+    assert all(d["probability"] == 0.5 and d["is_flood"] is True for d in districts)
 
 
 def test_mock_map_shows_every_risk_level_so_the_ui_can_be_built():
@@ -128,7 +147,7 @@ def test_districts_returns_seeded_district_locations():
     r = client.get("/districts")
     assert r.status_code == 200
     districts = r.json()
-    assert len(districts) >= 3
+    assert len(districts) == 763
     assert {"id", "name", "state", "latitude", "longitude", "elevation_m"} <= set(districts[0])
 
 

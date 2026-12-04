@@ -16,10 +16,10 @@ You own `backend/`: endpoints, validation, database, weather client, alerts, adm
 > Read `docs/api-contract.md` and `backend/app/main.py`. Add `GET /districts` that returns [fields]. First write pytest tests
 > (happy path, empty table, bad query), then the endpoint, then update the contract. Show me the plan before editing.
 
-**2. Replace the heuristic with the model**
-> `ml/models/model.joblib` is a dict with keys model, features, threshold, name. Load it once at startup (not per request),
-> use it in `/predict` and `/risk-map`, keep `heuristic_probability` as a labelled fallback if the file is missing, and
-> return the artifact name in `model_version`. Add tests for both paths.
+**2. Keep the experimental model separate**
+> The CAMELS-IND artifact is a catchment-level experiment, not a district flood model. Keep the deployed
+> district-facing endpoints on their explicitly labelled heuristic until a suitable district-level model
+> and validation are available. Never train on the synthetic map fixture or present its scores as observed risk.
 
 **3. Weather client with fallback**
 > Write an Open-Meteo client for daily precipitation for latitude/longitude with a 30-minute in-memory cache, a 5-second

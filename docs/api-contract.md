@@ -8,11 +8,11 @@ Base URL (dev): `http://localhost:8000`. All bodies are JSON. Every risk respons
 
 | Endpoint | Method | Status | Purpose |
 |---|---|---|---|
-| `/health` | GET | live | Liveness and model version |
-| `/predict` | POST | live (uses the model artifact when available; heuristic fallback otherwise) | Probability, threshold classification and risk level |
-| `/risk-map` | GET | live, **sample inputs** until BW4 | One model risk per sample district for the map |
-| `/districts` | GET | live | District list with centre points and elevation for the map |
-| `/trend` | GET | live, **sample forecast inputs** | Multi-day mock risk trend |
+| `/health` | GET | live | Liveness and heuristic scoring version |
+| `/predict` | POST | live (heuristic scoring only) | Illustrative score, fixed-threshold classification and risk level |
+| `/risk-map` | GET | live, **synthetic demo inputs** | Illustrative heuristic score for each GeoNames ADM2 point |
+| `/districts` | GET | live | GeoNames ADM2 points and elevation values |
+| `/trend` | GET | live, **synthetic demo inputs** | Multi-day illustrative heuristic trend |
 | `/history` | GET | live, **no verified events loaded** | Past flood events for a district |
 | `/alerts/simulate` | POST | planned (BW5) | Create a mock alert and log it |
 | `/admin/logs` | GET | planned (BW5), `Authorization: Bearer <ADMIN_TOKEN>` | Predictions versus actual outcomes |
@@ -32,37 +32,40 @@ Request (either `district_id` or both `latitude` and `longitude` is required):
 Response 200:
 ```json
 {
-  "probability": 0.4281,
-  "is_flood": false,
-  "level": "Medium",
-  "inputs_used": ["rain_1d", "rain_3d", "rain_7d"],
+  "probability": 0.8868,
+  "is_flood": true,
+  "level": "Severe",
+  "inputs_used": ["rain_1d", "rain_3d", "rain_7d", "river_level_m", "soil_saturation", "elevation_m"],
   "model_version": "heuristic-0.1",
   "disclaimer": "Decision-support estimate. Not an official flood warning."
 }
 ```
-`probability` remains the model's flood probability. `is_flood` is true when the probability is greater than
-or equal to the loaded artifact's `threshold`; without an artifact, the fallback threshold is 0.5.
-`level` remains one of `Low`, `Medium`, `High`, `Severe` and is a separate severity band. Invalid input
-returns 422 with FastAPI's error list.
+`probability` is the output of the project's illustrative heuristic, not a calibrated or trained district
+flood probability. `is_flood` is true when the score is greater than or equal to the heuristic's fixed
+0.5 cutoff on the returned probability (rounded to four decimal places). `level` is one of `Low`,
+`Medium`, `High`, `Severe` and is a separate severity band.
+The CAMELS-IND artifact is experimental and is not loaded by these endpoints. Invalid input returns 422
+with FastAPI's error list.
 
 ## GET /risk-map
 ```json
 {
   "districts": [
-    {"district_id": 1, "name": "Patna", "state": "Bihar", "latitude": 25.59, "longitude": 85.14,
-     "probability": 0.428, "is_flood": false, "level": "Medium", "mock": true}
+    {"district_id": 1, "name": "Patna", "state": "Bihar", "latitude": 25.41667, "longitude": 85.16667,
+     "probability": 0.4013, "is_flood": false, "level": "Medium", "mock": true}
   ],
   "disclaimer": "Decision-support estimate. Not an official flood warning."
 }
 ```
-`mock: true` indicates that the map still uses sample district inputs; the loaded model and its artifact
-threshold are used for each probability and `is_flood` classification when the artifact is available.
+`mock: true` indicates that rainfall inputs and resulting heuristic scores are synthetic demo values.
+Locations are GeoNames ADM2 points; they are not district boundaries or verified official centroids.
+These scores are not observations, forecasts, or outputs from the separate experimental CAMELS-IND model.
 
 ## GET /districts
-Returns a JSON array ordered by district id:
+Returns a JSON array ordered by district id. The fixture contains 763 GeoNames ADM2 points:
 ```json
 [
-  {"id": 1, "name": "Patna", "state": "Bihar", "latitude": 25.59, "longitude": 85.14, "elevation_m": 53}
+  {"id": 1, "name": "Patna", "state": "Bihar", "latitude": 25.41667, "longitude": 85.16667, "elevation_m": 53}
 ]
 ```
 
@@ -88,7 +91,8 @@ Response 200:
   "disclaimer": "Decision-support estimate. Not an official flood warning."
 }
 ```
-`mock: true` indicates sample rainfall inputs, not a live forecast. Unknown districts return 422.
+`mock: true` indicates synthetic rainfall inputs, not a live forecast. Trend scores are generated with the
+same heuristic, not a trained district model. Unknown districts return 422.
 
 ## GET /history
 Request: `district_id` is required.

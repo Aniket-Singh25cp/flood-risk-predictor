@@ -18,11 +18,11 @@ export default function RiskMapPage() {
       <header className="page-header" style={{ marginBottom: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h1>Flood Risk Map</h1>
-            <p>District-level flood risk across India. Click any marker for details.</p>
+            <h1>Illustrative Flood Risk Demo Map</h1>
+            <p>Illustrative heuristic scores at GeoNames ADM2 points using synthetic rainfall. Points are not official district boundaries or live flood conditions.</p>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            {isMock && <span className="mock-notice">Sample district data</span>}
+            {isMock && <span className="mock-notice">Synthetic demo inputs</span>}
             {!loading && !error && (
               <button className="btn btn-sm btn-secondary" onClick={refetch}>↻ Refresh</button>
             )}

@@ -58,6 +58,26 @@ Run `python data/eda_raw.py` to refresh the generated, factual raw-data profile 
 Suggested starting points are listed in the synopsis references: Kaggle flood datasets, India-WRIS, CWC, IMD, NRSC/Bhuvan.
 Check each licence and terms of use before using or redistributing data.
 
+## Synthetic India map fixture
+
+`data/sample/indian_admin2_demo.csv` contains 763 GeoNames India ADM2 gazetteer points. The names,
+state labels and coordinates come from the [GeoNames India export](https://www.geonames.org/export/);
+its public data is provided under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with
+attribution to GeoNames. GeoNames describes the data as provided "as is", without a warranty of
+accuracy or completeness. These points are not district boundaries or verified official centroids.
+
+Rebuild the fixture after downloading the GeoNames India archive to the ignored path
+`data/raw/geonames_IN.zip`:
+
+```text
+python data/build_demo_districts.py
+```
+
+The fixture's rainfall columns (`rain_1d`, `rain_3d`, `rain_7d`) are generated synthetic scenarios,
+not observed or forecast rainfall. The backend applies its heuristic to those values only to make
+an illustrative presentation map. This fixture must not be used to train, validate, or report model
+performance. It is separate from the CAMELS-IND catchment-level experiment.
+
 ## Preparation status
 
 Run `python data/prepare_data.py` to clean the available district, event, and state data into `data/processed/`.

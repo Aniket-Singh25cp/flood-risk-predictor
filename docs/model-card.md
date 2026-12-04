@@ -73,9 +73,7 @@ The validation recall target of 0.85 was not reached on the held-out test period
 
 ## Backend integration and artifact handling
 
-The backend loads the artifact when present and uses its stored threshold for `is_flood`; the probability and severity `level` remain separate values. When the artifact is absent, the backend uses its documented heuristic fallback.
-
-The actual saved artifact was loaded through the backend. A real `/predict` request returned model version `xgb_weighted`, and `/risk-map` returned four rows. For both endpoints, the `is_flood` result matched `probability >= threshold`; direct checks below and at the loaded threshold also passed.
+This artifact is an experimental catchment-level result and is not loaded by the current district-facing API. `/predict`, `/risk-map`, and `/trend` use the backend heuristic; `/risk-map` and `/trend` also use synthetic rainfall inputs. The API's model version therefore remains `heuristic-0.1`. Do not describe this artifact or its catchment proxy metrics as district flood predictions.
 
 The binary artifact is excluded from Git. Recreate it using the command above and share it through an approved release or private artifact store; do not commit model binaries or raw datasets.
 

@@ -13,7 +13,7 @@ function InputsUsedList({ inputs }) {
   return (
     <div>
       <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
-        Inputs used by model
+        Inputs included in score
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {inputs.map(key => (

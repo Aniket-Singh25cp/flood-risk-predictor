@@ -16,7 +16,7 @@ export default function RiskMapPage() {
   const isMock = districts.some(d => d.mock);
 
   return (
-    <main className="gis-stage" aria-label="Full India Scenario Risk Map">
+    <main className="gis-stage" aria-label="Full India scenario score map">
       <div className="gis-map-wrap">
         <RiskMap
           data={data}
@@ -33,20 +33,21 @@ export default function RiskMapPage() {
           <span>
             <strong>{loading ? '…' : visibleCount ?? districts.length}</strong> / {districts.length} GeoNames ADM2 points
           </span>
-          {isMock && <span className="mock-notice">Synthetic rainfall scenarios</span>}
+          {isMock && <span className="mock-notice">Scenario data</span>}
           {data?.model_provenance === 'synthetic-benchmark-v1' && (
-            <span className="mock-notice">Synthetic-trained model · not validated on observed flood outcomes</span>
+            <span className="mock-notice">Synthetic benchmark model</span>
           )}
-          {data?.threshold != null && <span>Flood cutoff ≥ {(data.threshold * 100).toFixed(2)}%</span>}
           <Link to="/predict" style={{ color: '#93c5fd', fontWeight: 600 }}>
-            Run Prediction →
+            Build a scenario →
           </Link>
         </div>
-        <div style={{ color: '#fde68a' }}>
+        <p className="gis-footer-note">
+          Scenario scores use generated rainfall inputs, not local measurements.
           {data?.model_provenance === 'synthetic-benchmark-v1'
-            ? 'Synthetic scenarios and benchmark labels; not observed district flood data. Decision-support estimate. Not an official flood warning.'
-            : data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
-        </div>
+            ? ' The model is not validated against observed district flood outcomes.'
+            : ''}
+          {' '}{data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
+        </p>
       </footer>
     </main>
   );

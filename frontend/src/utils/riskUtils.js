@@ -30,9 +30,14 @@ export function riskLabel(level) {
 }
 
 /** ARIA label for screen readers */
-export function riskAriaLabel(level, probability) {
-  const pct = probability !== undefined ? ` (${Math.round(probability * 100)}% probability)` : '';
-  return `${riskLabel(level)} flood risk${pct}`;
+export function riskAriaLabel(
+  level,
+  probability,
+  scoreLabel = 'probability',
+  levelLabel = 'flood risk'
+) {
+  const pct = probability !== undefined ? ` (${Math.round(probability * 100)}% ${scoreLabel})` : '';
+  return `${riskLabel(level)} ${levelLabel}${pct}`;
 }
 
 /** Map probability [0,1] → risk level (mirrors backend thresholds) */

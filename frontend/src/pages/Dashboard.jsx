@@ -13,7 +13,6 @@ export default function Dashboard() {
   const [visibleCount, setVisibleCount] = useState(null);
 
   const districts = data?.districts ?? [];
-  const isMock = districts.some(d => d.mock);
 
   return (
     <main className="gis-stage" aria-label="India flood scenario explorer">
@@ -32,19 +31,14 @@ export default function Dashboard() {
       <footer className="gis-footer-bar">
         <div className="gis-footer-stats">
           <span>
-            <strong>{loading ? '…' : visibleCount ?? districts.length}</strong> / {districts.length} GeoNames ADM2 points shown
+            <strong>{loading ? '…' : visibleCount ?? districts.length}</strong> / {districts.length} locations shown
           </span>
-          {isMock && <span className="mock-notice">Generated scenarios · not live data</span>}
           <Link to="/predict" style={{ color: '#93c5fd', fontWeight: 600 }}>
             Build a scenario →
           </Link>
         </div>
         <p className="gis-footer-note">
-          Generated rainfall inputs, not local measurements.
-          {data?.model_provenance === 'synthetic-benchmark-v1'
-            ? ' Synthetic benchmark model; not validated against observed district flood outcomes.'
-            : ''}
-          {' '}{data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
+          {data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
         </p>
       </footer>
     </main>

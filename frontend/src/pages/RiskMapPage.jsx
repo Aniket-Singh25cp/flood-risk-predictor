@@ -1,73 +1,47 @@
 /**
- * RiskMapPage.jsx — Full-screen risk map page.
+ * RiskMapPage.jsx — Full-viewport India GIS risk map.
  */
 
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useApi } from '../hooks/useApi.js';
 import { getRiskMapData } from '../services/riskMapService.js';
 import RiskMap from '../components/RiskMap.jsx';
-import RiskBadge from '../components/RiskBadge.jsx';
-import { formatProbability } from '../utils/riskUtils.js';
 
 export default function RiskMapPage() {
   const { data, loading, error, refetch } = useApi(getRiskMapData);
+  const [visibleCount, setVisibleCount] = useState(null);
+
   const districts = data?.districts ?? [];
   const isMock = districts.some(d => d.mock);
 
   return (
-    <main className="page-content" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-      <header className="page-header" style={{ marginBottom: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <div>
-            <h1>India Flood Risk Scenarios</h1>
-            <p>Hypothetical rainfall inputs and heuristic scores at GeoNames ADM2 points. This is not a map of current conditions or official district boundaries.</p>
-          </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            {isMock && <span className="mock-notice">Synthetic scenarios</span>}
-            {!loading && !error && (
-              <button className="btn btn-sm btn-secondary" onClick={refetch}>↻ Refresh</button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Map */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+    <main className="gis-stage" aria-label="Full India Scenario Risk Map">
+      <div className="gis-map-wrap">
         <RiskMap
           data={data}
           loading={loading}
           error={error}
           onRetry={refetch}
-          height={520}
+          onVisibleCountChange={setVisibleCount}
+          height="100%"
         />
       </div>
 
-      {/* District strip */}
-      {!loading && !error && districts.length > 0 && (
-        <div className="card">
-          <div className="card-body" style={{ padding: 'var(--space-3) var(--space-5)' }}>
-            <div style={{ display: 'flex', gap: 'var(--space-6)', overflowX: 'auto', flexWrap: 'wrap' }}>
-              {districts.map(d => (
-                <div key={d.district_id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{d.name}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>{d.state}</div>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
-                    <RiskBadge level={d.level} />
-                    <span style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>{formatProbability(d.probability)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+      <footer className="gis-footer-bar">
+        <div className="gis-footer-stats">
+          <span>
+            <strong>{loading ? '…' : visibleCount ?? districts.length}</strong> / {districts.length} GeoNames ADM2 points
+          </span>
+          {isMock && <span className="mock-notice">Synthetic scenarios</span>}
+          <Link to="/predict" style={{ color: '#93c5fd', fontWeight: 600 }}>
+            Run Prediction →
+          </Link>
         </div>
-      )}
-
-      {/* Disclaimer */}
-      <div className="disclaimer" role="note">
-        <span className="disclaimer-icon" aria-hidden="true">⚠</span>
-        <span>{data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}</span>
-      </div>
+        <div style={{ color: '#fde68a' }}>
+          {data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
+        </div>
+      </footer>
     </main>
   );
 }

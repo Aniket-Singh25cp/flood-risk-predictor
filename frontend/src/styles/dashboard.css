@@ -1,8 +1,7 @@
 /* ============================================================
-   dashboard.css — Layout for the app shell and dashboard grid
+   dashboard.css — CWC / FloodWatch-inspired GIS Workbench
    ============================================================ */
 
-/* ── App shell ───────────────────────────────────────────── */
 .app-shell {
   display: flex;
   flex-direction: column;
@@ -15,19 +14,19 @@
   margin-top: var(--navbar-height);
 }
 
-/* ── Navbar ──────────────────────────────────────────────── */
+/* ── Navbar (CWC-inspired authoritative deep blue-navy) ──── */
 .navbar {
   position: fixed;
   top: 0; left: 0; right: 0;
   height: var(--navbar-height);
-  background: var(--color-navy);
+  background: #233b8b;
   color: var(--color-text-on-dark);
   display: flex;
   align-items: center;
   padding: 0 var(--space-5);
-  gap: var(--space-4);
-  z-index: 100;
-  box-shadow: var(--shadow-md);
+  gap: var(--space-3);
+  z-index: 1200;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 0.18);
 }
 
 .navbar-brand {
@@ -42,35 +41,30 @@
   letter-spacing: -0.01em;
 }
 .navbar-brand:hover { text-decoration: none; color: #fff; }
-.navbar-brand-icon {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-}
+.navbar-brand-icon { width: 28px; height: 28px; flex-shrink: 0; }
 
 .navbar-nav {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 2px;
   list-style: none;
-  margin-left: var(--space-4);
+  margin-left: var(--space-3);
 }
 
 .navbar-link {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  padding: 6px var(--space-3);
   font-size: 0.8125rem;
   font-weight: 500;
-  color: rgba(255,255,255,0.78);
-  border-radius: var(--radius-md);
+  color: rgba(255,255,255,0.84);
+  border-radius: var(--radius-sm);
   text-decoration: none;
   transition: background var(--transition-fast), color var(--transition-fast);
   white-space: nowrap;
 }
-.navbar-link:hover { background: rgba(255,255,255,0.12); color: #fff; text-decoration: none; }
-.navbar-link.active { background: rgba(255,255,255,0.18); color: #fff; }
+.navbar-link:hover { background: rgba(255,255,255,0.14); color: #fff; text-decoration: none; }
+.navbar-link.active { background: rgba(255,255,255,0.22); color: #fff; font-weight: 600; }
 
 .navbar-spacer { flex: 1; }
 
@@ -79,11 +73,13 @@
   align-items: center;
   gap: var(--space-2);
   font-size: 0.75rem;
-  color: rgba(255,255,255,0.75);
+  color: rgba(255,255,255,0.9);
+  background: rgba(0,0,0,0.18);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
 
-/* Mobile menu toggle */
 .navbar-menu-btn {
   display: none;
   background: transparent;
@@ -91,7 +87,6 @@
   color: #fff;
   padding: var(--space-2);
   border-radius: var(--radius-md);
-  cursor: pointer;
 }
 
 .navbar-mobile-menu {
@@ -99,9 +94,9 @@
   position: fixed;
   top: var(--navbar-height);
   left: 0; right: 0;
-  background: var(--color-navy);
+  background: #233b8b;
   padding: var(--space-3);
-  z-index: 99;
+  z-index: 1199;
   box-shadow: var(--shadow-md);
   flex-direction: column;
   gap: var(--space-1);
@@ -109,99 +104,350 @@
 .navbar-mobile-menu.open { display: flex; }
 .navbar-mobile-menu .navbar-link { width: 100%; }
 
-@media (max-width: 900px) {
+@media (max-width: 920px) {
   .navbar-nav { display: none; }
   .navbar-menu-btn { display: flex; }
 }
 
-/* ── Page content ────────────────────────────────────────── */
+/* ── Standard Page Content (Predict, Trends, Alerts, Admin) ─ */
 .page-content {
   flex: 1;
-  padding: var(--space-6);
+  padding: var(--space-5);
   min-width: 0;
-  max-width: 1400px;
+  max-width: 1360px;
   width: 100%;
   margin: 0 auto;
 }
 
-.page-header {
-  margin-bottom: var(--space-6);
-}
-.page-header h1 { margin-bottom: var(--space-1); }
+.page-header { margin-bottom: var(--space-4); }
+.page-header h1 { margin-bottom: 2px; color: var(--color-navy); }
 .page-header p  { color: var(--color-text-secondary); font-size: 0.875rem; }
 
-/* ── Dashboard grid ──────────────────────────────────────── */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: 1fr 380px;
-  gap: var(--space-4);
-  align-items: start;
+/* ── Full-Viewport GIS Map Stage (CWC Screenshot Layout) ─── */
+.gis-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: calc(100vh - var(--navbar-height));
+  min-height: 540px;
+  overflow: hidden;
+  background: #dbe3ec;
 }
 
-.dashboard-grid-full {
-  grid-column: 1 / -1;
+.gis-map-wrap {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
 }
 
-.dashboard-col-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.dashboard-col-side { display: flex; flex-direction: column; gap: var(--space-4); }
+/* Top-left floating toolbar (Legends + Search Stations) */
+.gis-floating-bar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: calc(100% - 140px);
+}
+
+.gis-widget-box {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #c5d0dc;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.14);
+  font-size: 0.8125rem;
+  color: var(--color-text-primary);
+}
+
+.gis-widget-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  background: transparent;
+  border: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-navy);
+  min-width: 148px;
+}
+
+.gis-widget-dropdown {
+  border-top: 1px solid var(--color-border-light);
+  padding: 10px 12px;
+  min-width: 220px;
+}
+
+.gis-search-wrap {
+  position: relative;
+  min-width: 240px;
+}
+
+.gis-search-input {
+  width: 100%;
+  padding: 7px 12px 7px 30px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 0.8125rem;
+  color: var(--color-text-primary);
+  font-family: inherit;
+}
+.gis-search-input:focus { outline: none; }
+
+.gis-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.gis-search-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border: 1px solid #c5d0dc;
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgb(15 23 42 / 0.16);
+  max-height: 260px;
+  overflow-y: auto;
+  z-index: 1050;
+}
+
+.gis-search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 1px solid var(--color-border-light);
+  background: transparent;
+  text-align: left;
+  font-size: 0.8125rem;
+}
+.gis-search-item:hover { background: var(--color-surface-subtle); }
+.gis-search-item:last-child { border-bottom: none; }
+
+/* Top-right basemap + reset widget */
+.gis-topright-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.map-layer-toggle {
+  display: flex;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #c5d0dc;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.14);
+  overflow: hidden;
+}
+.map-layer-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 11px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+.map-layer-btn.active {
+  background: #233b8b;
+  color: #ffffff;
+}
+
+/* Bottom-right checkbox filter panel (CWC white checkbox widget) */
+.gis-layer-panel {
+  position: absolute;
+  bottom: 24px;
+  right: 12px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid #c5d0dc;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 0.16);
+  padding: 10px 14px;
+  min-width: 225px;
+}
+
+.gis-layer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.gis-layer-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-primary);
+}
+
+.gis-layer-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #233b8b;
+  cursor: pointer;
+}
+
+/* Bottom-left Selected Point floating inspector */
+.gis-inspector-card {
+  position: absolute;
+  bottom: 24px;
+  left: 12px;
+  z-index: 1000;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid #c5d0dc;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 0.16);
+  padding: 12px 14px;
+}
+
+/* Bottom dark GIS status footer bar (CWC footer style) */
+.gis-footer-bar {
+  background: #172554;
+  color: #e2e8f0;
+  padding: 7px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  z-index: 1001;
+}
+
+.gis-footer-stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
 
 /* ── Form page layout ────────────────────────────────────── */
 .form-page {
   display: grid;
-  grid-template-columns: 480px 1fr;
-  gap: var(--space-6);
+  grid-template-columns: 460px 1fr;
+  gap: var(--space-5);
   align-items: start;
-}
-
-/* ── Map page ────────────────────────────────────────────── */
-.map-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  height: calc(100vh - var(--navbar-height) - var(--space-12));
-}
-
-.map-container {
-  flex: 1;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
-  min-height: 400px;
-}
-
-/* ── Trends page ─────────────────────────────────────────── */
-.trends-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
 }
 
 /* ── Responsive breakpoints ──────────────────────────────── */
 @media (max-width: 1100px) {
-  .dashboard-grid { grid-template-columns: 1fr; }
-  .form-page      { grid-template-columns: 1fr; }
-  .trends-grid    { grid-template-columns: 1fr; }
+  .form-page   { grid-template-columns: 1fr; }
+  .result-card { position: relative !important; top: 0 !important; }
 }
 
 @media (max-width: 900px) {
   .stats-grid { grid-template-columns: 1fr 1fr; }
   .page-content { padding: var(--space-4); }
+  .gis-floating-bar { max-width: calc(100% - 24px); }
+  .gis-topright-controls { top: 96px; }
 }
 
 @media (max-width: 600px) {
   .stats-grid { grid-template-columns: 1fr; }
   .page-content { padding: var(--space-3); }
+  .gis-layer-panel { min-width: 185px; bottom: 12px; right: 8px; padding: 8px 10px; }
+  .gis-inspector-card { bottom: auto; top: 145px; left: 8px; width: calc(100% - 16px); }
 }
 
-/* ── Prediction result — disable sticky on mobile ─────────── */
-@media (max-width: 1100px) {
-  .result-card { position: relative !important; top: 0 !important; }
+/* ── Predict Page (ground river cover + translucent form) ── */
+.predict-stage {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: calc(100vh - var(--navbar-height));
+  padding: var(--space-6) var(--space-5);
+  background-image: linear-gradient(rgba(15, 27, 58, 0.56), rgba(15, 27, 58, 0.68)), url('/predict-river-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.predict-inner {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.predict-card {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 28px rgb(11 25 58 / 0.22);
+}
+
+.predict-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid rgba(207, 219, 230, 0.7);
+  background: rgba(247, 250, 253, 0.65);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.predict-input {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(148, 163, 184, 0.65);
+}
+.predict-input:focus {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.predict-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.predict-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .predict-grid-3 { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 600px) {
+  .predict-stage { padding: var(--space-4) var(--space-3); }
+  .predict-grid-3,
+  .predict-grid-2 { grid-template-columns: 1fr; }
 }

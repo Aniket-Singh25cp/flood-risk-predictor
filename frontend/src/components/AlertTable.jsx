@@ -1,6 +1,6 @@
 /**
  * AlertTable.jsx
- * Displays a list of district alerts in a readable table.
+ * Displays threshold-derived or simulated district alerts in a readable table.
  */
 
 import RiskBadge from './RiskBadge.jsx';
@@ -8,6 +8,7 @@ import { formatProbability } from '../utils/riskUtils.js';
 
 function StatusPill({ status }) {
   const map = {
+    threshold: { bg: '#ffedd5', color: '#c2410c', label: 'Threshold ≥0.50' },
     active:    { bg: '#fee2e2', color: '#b91c1c', label: 'Active' },
     resolved:  { bg: '#dcfce7', color: '#15803d', label: 'Resolved' },
     simulated: { bg: '#fef9c3', color: '#a16207', label: 'Simulated' },
@@ -15,8 +16,17 @@ function StatusPill({ status }) {
   };
   const s = map[status] ?? map.pending;
   return (
-    <span style={{ background: s.bg, color: s.color, fontSize: '0.6875rem', fontWeight: 600,
-                   padding: '2px 8px', borderRadius: 4, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+    <span style={{
+      background: s.bg,
+      color: s.color,
+      fontSize: '0.6875rem',
+      fontWeight: 600,
+      padding: '2px 8px',
+      borderRadius: 4,
+      textTransform: 'uppercase',
+      letterSpacing: '0.03em',
+      whiteSpace: 'nowrap',
+    }}>
       {s.label}
     </span>
   );
@@ -27,8 +37,8 @@ export default function AlertTable({ alerts }) {
     return (
       <div className="empty-state">
         <div className="empty-state-icon" aria-hidden="true">📋</div>
-        <div className="empty-state-title">No alerts</div>
-        <div className="empty-state-desc">No district alerts are currently active.</div>
+        <div className="empty-state-title">No matching alerts</div>
+        <div className="empty-state-desc">Adjust your search or risk-tier filter to view alert entries.</div>
       </div>
     );
   }
@@ -41,8 +51,8 @@ export default function AlertTable({ alerts }) {
             <th scope="col">District</th>
             <th scope="col">State</th>
             <th scope="col">Risk Level</th>
-            <th scope="col">Probability</th>
-            <th scope="col">Issued At</th>
+            <th scope="col">Score</th>
+            <th scope="col">Scenario / Channel</th>
             <th scope="col">Status</th>
           </tr>
         </thead>
@@ -67,9 +77,7 @@ export default function AlertTable({ alerts }) {
                 </div>
               </td>
               <td className="text-muted text-sm">
-                {alert.timestamp
-                  ? new Date(alert.timestamp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
-                  : '—'}
+                {alert.detail ?? '—'}
               </td>
               <td><StatusPill status={alert.status} /></td>
             </tr>

@@ -1,6 +1,6 @@
 /**
  * Navbar.jsx
- * Top navigation bar with API health indicator and mobile menu.
+ * Top hydrological GIS navigation bar with live API health indicator.
  */
 
 import { useState } from 'react';
@@ -8,12 +8,13 @@ import { NavLink, Link } from 'react-router-dom';
 import { useHealth } from '../hooks/useHealth.js';
 
 const NAV_ITEMS = [
-  { to: '/',          label: 'Dashboard'   },
-  { to: '/predict',   label: 'Predict'     },
-  { to: '/risk-map',  label: 'Risk Map'    },
-  { to: '/trends',    label: 'Trends'      },
-  { to: '/alerts',    label: 'Alerts'      },
-  { to: '/admin',     label: 'Admin'       },
+  { to: '/',          label: 'Home'      },
+  { to: '/explorer',  label: 'Explorer'  },
+  { to: '/predict',   label: 'Predict'   },
+  { to: '/risk-map',  label: 'Risk Map'  },
+  { to: '/trends',    label: 'Trends'    },
+  { to: '/alerts',    label: 'Alerts'    },
+  { to: '/admin',     label: 'Admin'     },
 ];
 
 export default function Navbar() {
@@ -27,18 +28,16 @@ export default function Navbar() {
   return (
     <>
       <nav className="navbar" role="banner">
-        {/* Brand */}
         <Link to="/" className="navbar-brand" aria-label="Flood Risk Predictor — home">
           <svg className="navbar-brand-icon" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-            <rect width="28" height="28" rx="5" fill="rgba(255,255,255,0.15)"/>
-            <path d="M4 20 Q7 16 10 20 Q13 24 16 20 Q19 16 22 18" stroke="#7dd3fc" strokeWidth="2.2" strokeLinecap="round" fill="none"/>
-            <path d="M4 15 Q7 11 10 15 Q13 19 16 15 Q19 11 22 13" stroke="rgba(255,255,255,0.6)" strokeWidth="1.6" strokeLinecap="round" fill="none"/>
-            <circle cx="14" cy="8" r="3.5" fill="#38bdf8" opacity="0.9"/>
+            <rect width="28" height="28" rx="6" fill="rgba(255,255,255,0.16)"/>
+            <path d="M4 20 Q7 16 10 20 Q13 24 16 20 Q19 16 22 18" stroke="#ffffff" strokeWidth="2.1" strokeLinecap="round" fill="none"/>
+            <path d="M4 14 Q7 10 10 14 Q13 18 16 14 Q19 10 22 12" stroke="#93c5fd" strokeWidth="1.6" strokeLinecap="round" fill="none"/>
+            <circle cx="14" cy="7.5" r="3" fill="#ffffff" opacity="0.95"/>
           </svg>
           Flood Risk Predictor
         </Link>
 
-        {/* Desktop nav */}
         <ul className="navbar-nav" role="list">
           {NAV_ITEMS.map(({ to, label }) => (
             <li key={to}>
@@ -55,18 +54,16 @@ export default function Navbar() {
 
         <div className="navbar-spacer" />
 
-        {/* API Status */}
         <div className="navbar-status" aria-live="polite" aria-label={statusLabel}>
           <span className={`status-dot ${status}`} aria-hidden="true" />
           <span className="hide-mobile">{statusLabel}</span>
           {status === 'online' && modelVersion && (
-            <span className="hide-mobile" style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.6875rem' }}>
-              v{modelVersion}
+            <span className="hide-mobile" style={{ color: 'rgba(255,255,255,0.55)', fontSize: '0.6875rem' }}>
+              {modelVersion}
             </span>
           )}
         </div>
 
-        {/* Mobile menu toggle */}
         <button
           className="navbar-menu-btn"
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -83,7 +80,6 @@ export default function Navbar() {
         </button>
       </nav>
 
-      {/* Mobile dropdown */}
       <div
         id="mobile-menu"
         className={`navbar-mobile-menu${menuOpen ? ' open' : ''}`}

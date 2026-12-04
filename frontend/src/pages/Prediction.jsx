@@ -1,5 +1,6 @@
 /**
- * Prediction.jsx — Full prediction form page.
+ * Prediction.jsx — Full-width prediction workbench over ground river cover.
+ * No "No prediction yet" empty placeholder; form fills the page cleanly.
  */
 
 import { useState } from 'react';
@@ -14,49 +15,44 @@ export default function Prediction() {
   }
 
   return (
-    <main className="page-content">
-      <header className="page-header">
-        <h1>Flood Risk Prediction</h1>
-        <p>Explore an illustrative heuristic score. This is not a trained district flood model or an official warning.</p>
-      </header>
+    <main className="predict-stage">
+      <div className="predict-inner">
+        <header style={{ marginBottom: 'var(--space-4)', color: '#ffffff' }}>
+          <h1 style={{ color: '#ffffff', marginBottom: 4 }}>Flood Risk Prediction</h1>
+          <p style={{ color: 'rgba(241, 245, 249, 0.88)', fontSize: '0.9rem' }}>
+            Explore an illustrative heuristic score. This is not a trained district flood model or an official warning.
+          </p>
+        </header>
 
-      <div className="form-page">
-        {/* Form */}
-        <div className="card">
-          <div className="card-header">
+        {/* Full-width translucent form panel */}
+        <section className="predict-card" aria-label="Prediction parameters">
+          <div className="predict-card-header">
             <span className="card-title">Input Parameters</span>
           </div>
           <div className="card-body">
             <PredictionForm onResult={handleResult} />
           </div>
-        </div>
+        </section>
 
-        {/* Result */}
-        <div>
-          {result ? (
-            <div className="card result-card" style={{ position: 'sticky', top: 'calc(var(--navbar-height) + 24px)' }}>
-              <div className="card-header">
-                <span className="card-title">Prediction Result</span>
-                <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                  {new Date().toLocaleTimeString('en-IN', { timeStyle: 'short' })}
-                </span>
-              </div>
-              <PredictionResult result={result} />
+        {/* Result panel — rendered only when a prediction is returned */}
+        {result && (
+          <section className="predict-card" style={{ marginTop: 'var(--space-4)' }} aria-label="Prediction output">
+            <div className="predict-card-header">
+              <span className="card-title">Prediction Result</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
+                {new Date().toLocaleTimeString('en-IN', { timeStyle: 'short' })}
+              </span>
             </div>
-          ) : (
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: 48, gap: 12, textAlign: 'center', color: 'var(--color-text-secondary)' }}>
-              <div style={{ fontSize: '3rem', opacity: 0.3 }} aria-hidden="true">📊</div>
-              <div style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>No prediction yet</div>
-              <div style={{ fontSize: '0.875rem', maxWidth: 280 }}>
-                Fill in the form on the left and click <strong>Run Prediction</strong> to see flood risk analysis.
-              </div>
-              <div className="disclaimer" style={{ textAlign: 'left', marginTop: 8, maxWidth: 320 }} role="note">
-                <span className="disclaimer-icon" aria-hidden="true">⚠</span>
-                <span>Decision-support estimate. Not an official flood warning.</span>
-              </div>
-            </div>
-          )}
-        </div>
+            <PredictionResult result={result} />
+          </section>
+        )}
+
+        {!result && (
+          <div className="disclaimer" role="note" style={{ marginTop: 'var(--space-4)', background: 'rgba(255, 251, 235, 0.92)' }}>
+            <span className="disclaimer-icon" aria-hidden="true">⚠</span>
+            <span>Decision-support estimate. Not an official flood warning.</span>
+          </div>
+        )}
       </div>
     </main>
   );

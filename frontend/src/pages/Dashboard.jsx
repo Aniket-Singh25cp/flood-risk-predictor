@@ -1,220 +1,50 @@
 /**
- * Dashboard.jsx — Main dashboard page.
+ * Dashboard.jsx — Clean CWC-inspired full-viewport GIS Explorer.
  */
 
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi } from '../hooks/useApi.js';
 import { getRiskMapData } from '../services/riskMapService.js';
-import StatCard from '../components/StatCard.jsx';
-import RiskBadge from '../components/RiskBadge.jsx';
 import RiskMap from '../components/RiskMap.jsx';
-import ErrorState from '../components/ErrorState.jsx';
-import { formatProbability, riskClass } from '../utils/riskUtils.js';
-
-function DistrictRiskRow({ d }) {
-  return (
-    <tr>
-      <td style={{ fontWeight: 500 }}>{d.name}</td>
-      <td className="text-muted text-sm">{d.state}</td>
-      <td><RiskBadge level={d.level} /></td>
-      <td>
-        <div className="prob-bar-wrap">
-          <div className="prob-bar">
-            <div className={`prob-bar-fill risk-${riskClass(d.level)}`}
-                 style={{ width: `${Math.round(d.probability * 100)}%` }}
-                 role="presentation" />
-          </div>
-          <span style={{ fontSize: '0.8125rem', minWidth: 36, textAlign: 'right' }}>
-            {formatProbability(d.probability)}
-          </span>
-        </div>
-      </td>
-    </tr>
-  );
-}
 
 export default function Dashboard() {
   const { data, loading, error, refetch } = useApi(getRiskMapData);
+  const [visibleCount, setVisibleCount] = useState(null);
 
-  const districts    = data?.districts ?? [];
-  const highCount    = districts.filter(d => d.level === 'High').length;
-  const severeCount  = districts.filter(d => d.level === 'Severe').length;
-  const isMock       = districts.some(d => d.mock);
+  const districts = data?.districts ?? [];
+  const isMock = districts.some(d => d.mock);
 
   return (
-    <main className="page-content">
-      {/* Page header */}
-      <header className="page-header">
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <div>
-            <h1>Flood Risk Scenario Explorer</h1>
-            <p>Compare explicitly synthetic rainfall scenarios across GeoNames ADM2 points. Values are not current district conditions or official boundaries.</p>
-          </div>
-          {!loading && !error && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              {isMock && <span className="mock-notice">Synthetic scenarios</span>}
-              <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                Scenario dataset
-              </span>
-            </div>
-          )}
-        </div>
-      </header>
-
-      {/* Summary cards */}
-      <div className="stats-grid">
-        <StatCard
-          label="Demo locations"
-          value={loading ? null : districts.length}
-          sub="GeoNames ADM2 points"
-          accent="navy"
+    <main className="gis-stage" aria-label="India Flood Risk GIS Explorer">
+      <div className="gis-map-wrap">
+        <RiskMap
+          data={data}
           loading={loading}
-        />
-        <StatCard
-          label="High-score locations"
-          value={loading ? null : highCount}
-          sub="Level: High"
-          accent="high"
-          loading={loading}
-        />
-        <StatCard
-          label="Severe-score locations"
-          value={loading ? null : severeCount}
-          sub="Level: Severe"
-          accent="severe"
-          loading={loading}
-        />
-        <StatCard
-          label="Scoring status"
-          value={loading ? null : error ? 'Offline' : 'Scenarios'}
-          sub={error ? 'API unavailable' : 'Synthetic inputs + heuristic'}
-          accent={error ? 'severe' : 'low'}
-          loading={loading}
+          error={error}
+          onRetry={refetch}
+          onVisibleCountChange={setVisibleCount}
+          height="100%"
         />
       </div>
 
-      {/* Main grid */}
-      <div className="dashboard-grid">
-        {/* Map + district table */}
-        <div className="dashboard-col-main">
-          {/* Map */}
-          <div className="card">
-            <div className="card-header">
-              <span className="card-title">India — Illustrative Demo Map</span>
-              <Link to="/risk-map" className="btn btn-sm btn-secondary">Full map →</Link>
-            </div>
-            <div style={{ padding: 0 }}>
-              {error
-                ? <ErrorState error={error} onRetry={refetch} />
-                : <RiskMap data={data} loading={loading} error={null} onRetry={refetch} height={360} />
-              }
-            </div>
-          </div>
-
-          {/* District table */}
-          {!error && (
-            <div className="card">
-              <div className="card-header">
-                <span className="card-title">District Risk Summary</span>
-                {isMock && <span className="mock-notice">Synthetic scenario scores</span>}
-              </div>
-              <div className="data-table-wrap">
-                <table className="data-table" aria-label="Illustrative demo scores by GeoNames point">
-                  <thead>
-                    <tr>
-                      <th scope="col">District</th>
-                      <th scope="col">State</th>
-                      <th scope="col">Risk Level</th>
-                      <th scope="col">Heuristic score</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {loading
-                      ? [1,2,3,4].map(i => (
-                          <tr key={i}>
-                            {[1,2,3,4].map(j => (
-                              <td key={j}><div className="skeleton" style={{ height: 16, width: j === 4 ? '80%' : '60%' }} /></td>
-                            ))}
-                          </tr>
-                        ))
-                      : districts.map(d => <DistrictRiskRow key={d.district_id} d={d} />)
-                    }
-                  </tbody>
-                </table>
-              </div>
-            </div>
+      {/* Compact CWC-style dark status footer */}
+      <footer className="gis-footer-bar">
+        <div className="gis-footer-stats">
+          <span>
+            <strong>{loading ? '…' : visibleCount ?? districts.length}</strong> / {districts.length} GeoNames ADM2 points shown
+          </span>
+          {isMock && (
+            <span className="mock-notice">Synthetic scenarios (not live data)</span>
           )}
+          <Link to="/predict" style={{ color: '#93c5fd', fontWeight: 600 }}>
+            Run Prediction →
+          </Link>
         </div>
-
-        {/* Sidebar */}
-        <div className="dashboard-col-side">
-          {/* Quick predict */}
-          <div className="card">
-            <div className="card-header">
-              <span className="card-title">Quick Actions</span>
-            </div>
-            <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <Link to="/predict" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }}>
-                Run Flood Prediction
-              </Link>
-              <Link to="/risk-map" className="btn btn-secondary" style={{ width: '100%', justifyContent: 'center' }}>
-                View Full Risk Map
-              </Link>
-              <Link to="/alerts" className="btn btn-secondary" style={{ width: '100%', justifyContent: 'center' }}>
-                View Alerts
-              </Link>
-            </div>
-          </div>
-
-          {/* Rainfall indicators */}
-          {!loading && !error && districts.length > 0 && (
-            <div className="card">
-              <div className="card-header">
-                <span className="card-title">Illustrative Scores</span>
-              </div>
-              <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {districts.map(d => (
-                  <div key={d.district_id}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                      <span style={{ fontSize: '0.8125rem', fontWeight: 500 }}>{d.name}</span>
-                      <RiskBadge level={d.level} />
-                    </div>
-                    <div className="prob-bar">
-                      <div className={`prob-bar-fill risk-${riskClass(d.level)}`}
-                           style={{ width: `${Math.round(d.probability * 100)}%` }}
-                           role="presentation" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Disclaimer */}
-          <div className="disclaimer" role="note">
-            <span className="disclaimer-icon" aria-hidden="true">⚠</span>
-            <span>
-              {data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
-            </span>
-          </div>
-
-          {/* API status note */}
-          {error && (
-            <div className="alert-banner error" role="alert">
-              <span aria-hidden="true">⚠</span>
-              <div>
-                <div style={{ fontWeight: 600, marginBottom: 4 }}>Backend unavailable</div>
-                <div style={{ fontSize: '0.8125rem' }}>
-                  Start the FastAPI server: <code style={{ fontFamily: 'var(--font-mono)' }}>uvicorn backend.app.main:app --reload</code>
-                </div>
-                <button className="btn btn-sm btn-secondary" onClick={refetch} style={{ marginTop: 8 }}>
-                  Retry connection
-                </button>
-              </div>
-            </div>
-          )}
+        <div style={{ color: '#fde68a' }}>
+          {data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
         </div>
-      </div>
+      </footer>
     </main>
   );
 }

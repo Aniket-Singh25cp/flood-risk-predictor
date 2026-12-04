@@ -13,7 +13,7 @@ function InputsUsedList({ inputs }) {
   return (
     <div>
       <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
-        Inputs included in score
+        Inputs used by scoring
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {inputs.map(key => (
@@ -41,17 +41,16 @@ export default function PredictionResult({ result }) {
   const cls = riskClass(result.level);
 
   return (
-    <div role="region" aria-label="Flood risk prediction result">
-      {/* Probability dial */}
+    <div role="region" aria-label="Flood risk heuristic estimate result">
+      {/* Score dial */}
       <div style={{
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        padding: '28px 20px 20px',
+        padding: '24px 20px 18px',
         borderBottom: '1px solid var(--color-border-light)',
         gap: 10,
       }}>
-        {/* Big probability circle */}
         <div style={{
           width: 100,
           height: 100,
@@ -66,8 +65,8 @@ export default function PredictionResult({ result }) {
           <span style={{ fontSize: '1.625rem', fontWeight: 700, lineHeight: 1, color: `var(--risk-${cls}-text)` }}>
             {pct}
           </span>
-          <span style={{ fontSize: '0.6875rem', color: `var(--risk-${cls}-text)`, opacity: 0.8 }}>
-            heuristic score
+          <span style={{ fontSize: '0.6875rem', color: `var(--risk-${cls}-text)`, opacity: 0.85 }}>
+            score
           </span>
         </div>
 
@@ -80,8 +79,7 @@ export default function PredictionResult({ result }) {
       </div>
 
       {/* Detail rows */}
-      <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {/* Probability bar */}
+      <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', marginBottom: 6, color: 'var(--color-text-secondary)' }}>
             <span>Heuristic score</span>
@@ -95,7 +93,6 @@ export default function PredictionResult({ result }) {
                 role="presentation"
               />
             </div>
-            {/* Threshold markers */}
             {[25, 50, 75].map(t => (
               <div key={t} style={{
                 position: 'absolute',
@@ -113,17 +110,24 @@ export default function PredictionResult({ result }) {
           </div>
         </div>
 
+        {typeof result.is_flood === 'boolean' && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', borderTop: '1px solid var(--color-border-light)', paddingTop: 10 }}>
+            <span style={{ color: 'var(--color-text-secondary)' }}>Cutoff (≥ 0.50)</span>
+            <span style={{ fontWeight: 600, color: result.is_flood ? 'var(--risk-severe-text)' : 'var(--risk-low-text)' }}>
+              {result.is_flood ? 'Above flood cutoff' : 'Below flood cutoff'}
+            </span>
+          </div>
+        )}
+
         <InputsUsedList inputs={result.inputs_used} />
 
-        {/* Model version */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', borderTop: '1px solid var(--color-border-light)', paddingTop: 12 }}>
-          <span style={{ color: 'var(--color-text-secondary)' }}>Model version</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', borderTop: '1px solid var(--color-border-light)', paddingTop: 10 }}>
+          <span style={{ color: 'var(--color-text-secondary)' }}>Scoring version</span>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--color-text-primary)' }}>
             {result.model_version}
           </span>
         </div>
 
-        {/* Disclaimer */}
         <div className="disclaimer" role="note" aria-label="Important disclaimer">
           <span className="disclaimer-icon" aria-hidden="true">⚠</span>
           <span>{result.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}</span>

@@ -1,10 +1,11 @@
 /**
  * PredictionForm.jsx
- * Full form for POST /predict.
- * Fields and ranges exactly match docs/api-contract.md and backend/app/schemas.py.
+ * Full-width multi-column form for POST /predict.
+ * Fields and ranges match docs/api-contract.md and backend/app/schemas.py.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { FIELD_CONFIG, validateForm, buildPayload } from '../utils/validation.js';
 import { submitPrediction } from '../services/predictionService.js';
 import { fetchDistricts } from '../services/api.js';
@@ -30,7 +31,7 @@ function FormField({ name, value, error, onChange }) {
     <div className="form-group">
       <label className="form-label" htmlFor={`field-${name}`}>
         {cfg.label}
-        <span style={{ color: 'var(--color-text-muted)', fontWeight: 400, marginLeft: 6, fontSize: '0.8125rem' }}>
+        <span style={{ color: 'var(--color-text-secondary)', fontWeight: 400, marginLeft: 5, fontSize: '0.8125rem' }}>
           ({cfg.unit})
         </span>
         {cfg.required
@@ -41,7 +42,7 @@ function FormField({ name, value, error, onChange }) {
         id={`field-${name}`}
         name={name}
         type="number"
-        className={`form-input${error ? ' error' : ''}`}
+        className={`form-input predict-input${error ? ' error' : ''}`}
         value={value}
         onChange={e => onChange(name, e.target.value)}
         min={cfg.min}
@@ -61,13 +62,22 @@ function FormField({ name, value, error, onChange }) {
 }
 
 export default function PredictionForm({ onResult }) {
+  const [searchParams] = useSearchParams();
+  const initialDistrictId = searchParams.get('district_id') ?? '';
   const { data, loading: districtsLoading, error: districtsError } = useApi(fetchDistricts);
   const districts = data ?? [];
-  const [values, setValues] = useState(INITIAL_VALUES);
+  const [values, setValues] = useState({ ...INITIAL_VALUES, district_id: initialDistrictId });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState(null);
-  const [locationMode, setLocationMode] = useState('district'); // 'district' | 'latlon'
+  const [locationMode, setLocationMode] = useState('district');
+
+  useEffect(() => {
+    if (initialDistrictId) {
+      setLocationMode('district');
+      setValues(v => ({ ...v, district_id: initialDistrictId }));
+    }
+  }, [initialDistrictId]);
 
   function handleChange(name, value) {
     setValues(v => ({ ...v, [name]: value }));
@@ -113,23 +123,23 @@ export default function PredictionForm({ onResult }) {
     <form onSubmit={handleSubmit} onReset={handleReset} noValidate aria-label="Flood risk prediction form">
       {/* Location section */}
       <fieldset style={{ border: 'none', padding: 0, marginBottom: 20 }}>
-        <legend style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--color-text-primary)', marginBottom: 10 }}>
-          Location <span style={{ color: 'var(--color-error)' }}>*</span>
-        </legend>
-
-        {/* Toggle */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          {['district', 'latlon'].map(mode => (
-            <button
-              key={mode}
-              type="button"
-              className={`btn btn-sm ${locationMode === mode ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => { setLocationMode(mode); setErrors(e => { const n = {...e}; delete n.location; return n; }); }}
-              aria-pressed={locationMode === mode}
-            >
-              {mode === 'district' ? 'Select district' : 'Enter coordinates'}
-            </button>
-          ))}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 10 }}>
+          <legend style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--color-navy)', margin: 0 }}>
+            Domain / Location <span style={{ color: 'var(--color-error)' }}>*</span>
+          </legend>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {['district', 'latlon'].map(mode => (
+              <button
+                key={mode}
+                type="button"
+                className={`btn btn-sm ${locationMode === mode ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => { setLocationMode(mode); setErrors(e => { const n = {...e}; delete n.location; return n; }); }}
+                aria-pressed={locationMode === mode}
+              >
+                {mode === 'district' ? 'Select district' : 'Enter coordinates'}
+              </button>
+            ))}
+          </div>
         </div>
 
         {errors.location && (
@@ -142,7 +152,7 @@ export default function PredictionForm({ onResult }) {
             <select
               id="field-district_id"
               name="district_id"
-              className="form-select"
+              className="form-select predict-input"
               value={values.district_id}
               onChange={e => handleChange('district_id', e.target.value)}
               disabled={districtsLoading || Boolean(districtsError)}
@@ -158,7 +168,7 @@ export default function PredictionForm({ onResult }) {
               : <span className="form-hint">Scores are illustrative heuristic estimates, not trained district predictions.</span>}
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="predict-grid-2">
             <div className="form-group">
               <label className="form-label" htmlFor="field-latitude">
                 Latitude <span className="required" aria-label="required"> *</span>
@@ -167,7 +177,7 @@ export default function PredictionForm({ onResult }) {
                 id="field-latitude"
                 name="latitude"
                 type="number"
-                className={`form-input${errors.latitude ? ' error' : ''}`}
+                className={`form-input predict-input${errors.latitude ? ' error' : ''}`}
                 value={values.latitude}
                 onChange={e => handleChange('latitude', e.target.value)}
                 min={6.0} max={38.0} step={0.0001}
@@ -187,7 +197,7 @@ export default function PredictionForm({ onResult }) {
                 id="field-longitude"
                 name="longitude"
                 type="number"
-                className={`form-input${errors.longitude ? ' error' : ''}`}
+                className={`form-input predict-input${errors.longitude ? ' error' : ''}`}
                 value={values.longitude}
                 onChange={e => handleChange('longitude', e.target.value)}
                 min={68.0} max={98.0} step={0.0001}
@@ -203,24 +213,24 @@ export default function PredictionForm({ onResult }) {
         )}
       </fieldset>
 
-      {/* Rainfall section */}
+      {/* Rainfall section — 3-column grid filling the page */}
       <fieldset style={{ border: 'none', padding: 0, marginBottom: 20 }}>
-        <legend style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--color-text-primary)', marginBottom: 10 }}>
-          Rainfall <span style={{ color: 'var(--color-error)' }}>*</span>
+        <legend style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--color-navy)', marginBottom: 10 }}>
+          Rainfall Forcing <span style={{ color: 'var(--color-error)' }}>*</span>
         </legend>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="predict-grid-3">
           {['rain_1d', 'rain_3d', 'rain_7d'].map(name => (
             <FormField key={name} name={name} value={values[name]} error={errors[name]} onChange={handleChange} />
           ))}
         </div>
       </fieldset>
 
-      {/* Optional fields */}
-      <fieldset style={{ border: 'none', padding: 0, marginBottom: 24 }}>
-        <legend style={{ fontWeight: 600, fontSize: '0.875rem', color: 'var(--color-text-primary)', marginBottom: 4 }}>
-          Additional data <span style={{ color: 'var(--color-text-muted)', fontWeight: 400, fontSize: '0.8125rem' }}>(optional — affects the heuristic score)</span>
+      {/* Optional fields — 3-column grid filling the page */}
+      <fieldset style={{ border: 'none', padding: 0, marginBottom: 22 }}>
+        <legend style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--color-navy)', marginBottom: 10 }}>
+          Hydrological &amp; Terrain <span style={{ color: 'var(--color-text-secondary)', fontWeight: 400, fontSize: '0.8125rem' }}>(optional)</span>
         </legend>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 10 }}>
+        <div className="predict-grid-3">
           {['river_level_m', 'soil_saturation', 'elevation_m'].map(name => (
             <FormField key={name} name={name} value={values[name]} error={errors[name]} onChange={handleChange} />
           ))}
@@ -251,11 +261,11 @@ export default function PredictionForm({ onResult }) {
           className="btn btn-primary btn-lg"
           disabled={loading}
           aria-busy={loading}
-          style={{ flex: 1 }}
+          style={{ flex: 1, maxWidth: 320 }}
         >
-          {loading ? <LoadingState inline message="Running prediction…" /> : 'Run Prediction'}
+          {loading ? <LoadingState inline message="Calculating score…" /> : 'Run Heuristic Estimate'}
         </button>
-        <button type="reset" className="btn btn-secondary" disabled={loading}>
+        <button type="reset" className="btn btn-secondary btn-lg" disabled={loading}>
           Clear
         </button>
       </div>

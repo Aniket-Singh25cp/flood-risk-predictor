@@ -1,18 +1,20 @@
 /**
  * RiskMap.jsx
- * Leaflet map centred on India showing district risk markers.
- * Uses /risk-map data — never fabricates coordinates or risk values.
+ * Full-bleed Leaflet GIS map centred on India with CWC-style floating widgets:
+ * - Top-left: Map Legends dropdown + Search Districts widget
+ * - Top-right: Street/Terrain basemap switcher + Reset view + ZoomControl
+ * - Bottom-right: Risk-level checkbox layer filter panel
+ * - Bottom-left: Selected point inspector (when a marker/search result is selected)
  */
 
-import { useEffect } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Popup, useMap } from 'react-leaflet';
-import { riskColor, riskLabel, formatProbability } from '../utils/riskUtils.js';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { MapContainer, TileLayer, CircleMarker, Popup, ZoomControl, useMap } from 'react-leaflet';
+import { riskColor, riskLabel, formatProbability, RISK_LEVELS } from '../utils/riskUtils.js';
 import RiskBadge from './RiskBadge.jsx';
-import RiskLegend from './RiskLegend.jsx';
 import LoadingState from './LoadingState.jsx';
 import ErrorState from './ErrorState.jsx';
 
-// Fix default Leaflet icon path in Vite builds
 import L from 'leaflet';
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -24,18 +26,45 @@ L.Icon.Default.mergeOptions({
 const INDIA_CENTER = [22.5, 82.0];
 const INDIA_ZOOM   = 5;
 
-function FitBounds({ districts }) {
+const BASEMAPS = {
+  street: {
+    label: 'Street',
+    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  },
+  terrain: {
+    label: 'Terrain',
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Style: &copy; OpenTopoMap (CC-BY-SA)',
+  },
+};
+
+const LEVEL_RANGES = {
+  Low:    '< 25%',
+  Medium: '25–50%',
+  High:   '50–75%',
+  Severe: '≥ 75%',
+};
+
+function MapController({ selectedDistrict, resetTick }) {
   const map = useMap();
+
   useEffect(() => {
-    if (districts && districts.length > 1) {
-      const bounds = districts.map(d => [d.latitude, d.longitude]);
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 7 });
+    if (selectedDistrict) {
+      map.flyTo([selectedDistrict.latitude, selectedDistrict.longitude], 8, { duration: 0.6 });
     }
-  }, [districts, map]);
+  }, [selectedDistrict, map]);
+
+  useEffect(() => {
+    if (resetTick > 0) {
+      map.flyTo(INDIA_CENTER, INDIA_ZOOM, { duration: 0.5 });
+    }
+  }, [resetTick, map]);
+
   return null;
 }
 
-function DistrictMarker({ district }) {
+function DistrictMarker({ district, isSelected, onSelect }) {
   const color = riskColor(district.level);
   const level = riskLabel(district.level);
   const pct   = formatProbability(district.probability);
@@ -43,44 +72,46 @@ function DistrictMarker({ district }) {
   return (
     <CircleMarker
       center={[district.latitude, district.longitude]}
-      radius={14}
+      radius={isSelected ? 10 : 5.5}
+      eventHandlers={{
+        click: () => onSelect?.(district),
+      }}
       pathOptions={{
-        color:       color,
+        color:       isSelected ? '#172554' : '#ffffff',
         fillColor:   color,
-        fillOpacity: 0.75,
-        weight:      2,
+        fillOpacity: isSelected ? 1 : 0.88,
+        weight:      isSelected ? 2.5 : 1,
         opacity:     1,
       }}
       aria-label={`${district.name}, ${district.state}: ${level} risk, heuristic score ${pct}`}
     >
       <Popup>
-        <div style={{ minWidth: 180, fontFamily: 'var(--font-sans)' }}>
-          <div style={{ fontWeight: 600, fontSize: '0.9375rem', marginBottom: 4 }}>
+        <div style={{ minWidth: 195, fontFamily: 'var(--font-sans)' }}>
+          <div style={{ fontWeight: 700, fontSize: '0.9375rem', color: '#0b3954', marginBottom: 2 }}>
             {district.name}
           </div>
-          <div style={{ fontSize: '0.8125rem', color: '#6b7280', marginBottom: 10 }}>
+          <div style={{ fontSize: '0.8125rem', color: '#526273', marginBottom: 8 }}>
             {district.state}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
             <span style={{ fontSize: '0.8125rem', color: '#374151' }}>Risk level</span>
             <RiskBadge level={district.level} />
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
             <span style={{ fontSize: '0.8125rem', color: '#374151' }}>Heuristic score</span>
             <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{pct}</span>
           </div>
-          {district.mock && (
-            <div style={{ fontSize: '0.6875rem', color: '#92400e', background: '#fef3c7', padding: '3px 6px', borderRadius: 4, textAlign: 'center' }}>
-              <strong>{district.rainfall_scenario.replace('synthetic-', 'Synthetic ')}</strong>
-            </div>
-          )}
-          <div style={{ fontSize: '0.75rem', color: '#374151', marginTop: 8 }}>
-            Hypothetical rainfall (mm): 1-day {district.rain_1d}, 3-day {district.rain_3d}, 7-day {district.rain_7d}
+          <div style={{ fontSize: '0.75rem', color: '#374151', marginBottom: 8 }}>
+            Synthetic rain (mm): 1d {district.rain_1d} · 3d {district.rain_3d} · 7d {district.rain_7d}
           </div>
-          <div style={{ fontSize: '0.6875rem', color: '#92400e', marginTop: 6, lineHeight: 1.4 }}>
-            Synthetic scenario values, not observations or a forecast.
-          </div>
-          <div style={{ fontSize: '0.6875rem', color: '#6b7280', marginTop: 8, lineHeight: 1.4 }}>
+          <Link
+            to={`/predict?district_id=${district.district_id}`}
+            className="btn btn-sm btn-primary"
+            style={{ width: '100%', justifyContent: 'center', color: '#fff', marginBottom: 6 }}
+          >
+            Simulate in Predictor →
+          </Link>
+          <div style={{ fontSize: '0.6875rem', color: '#6b7280', lineHeight: 1.35 }}>
             Decision-support estimate. Not an official flood warning.
           </div>
         </div>
@@ -89,37 +120,243 @@ function DistrictMarker({ district }) {
   );
 }
 
-export default function RiskMap({ data, loading, error, onRetry, height = 500 }) {
-  const isMock = data?.districts?.some(d => d.mock);
+export default function RiskMap({
+  data,
+  loading,
+  error,
+  onRetry,
+  onVisibleCountChange,
+  height = '100%',
+}) {
+  const [basemap, setBasemap] = useState('street');
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDistrict, setSelectedDistrict] = useState(null);
+  const [resetTick, setResetTick] = useState(0);
+  const [enabledLevels, setEnabledLevels] = useState({
+    Low: true,
+    Medium: true,
+    High: true,
+    Severe: true,
+  });
+
+  const districts = useMemo(() => data?.districts ?? [], [data]);
+
+  const countsByLevel = useMemo(() => {
+    const counts = { Low: 0, Medium: 0, High: 0, Severe: 0 };
+    for (const d of districts) {
+      if (counts[d.level] !== undefined) counts[d.level] += 1;
+    }
+    return counts;
+  }, [districts]);
+
+  const visibleDistricts = useMemo(
+    () => districts.filter(d => enabledLevels[d.level]),
+    [districts, enabledLevels]
+  );
+
+  useEffect(() => {
+    onVisibleCountChange?.(visibleDistricts.length);
+  }, [visibleDistricts.length, onVisibleCountChange]);
+
+  const searchMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return districts
+      .filter(d => d.name.toLowerCase().includes(q) || d.state.toLowerCase().includes(q))
+      .slice(0, 12);
+  }, [districts, searchQuery]);
+
+  function toggleLevel(level) {
+    setEnabledLevels(prev => ({ ...prev, [level]: !prev[level] }));
+  }
+
+  function handleSelectFromSearch(d) {
+    setEnabledLevels(prev => ({ ...prev, [d.level]: true }));
+    setSelectedDistrict(d);
+    setSearchQuery('');
+  }
+
+  const activeLayer = BASEMAPS[basemap];
 
   return (
-    <div style={{ position: 'relative', height }}>
-      {/* Synthetic scenario notice */}
-      {isMock && !loading && !error && (
-        <div style={{ position: 'absolute', top: 10, left: 10, zIndex: 1000 }}>
-          <span className="mock-notice">
-            ⚠ <a href="https://www.geonames.org/export/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
-              GeoNames ADM2 points (CC BY 4.0); synthetic scenarios, not live data
-            </a>
-          </span>
+    <div style={{ position: 'relative', height, width: '100%' }}>
+      {/* Top-left floating widgets: Map Legends + Search Districts */}
+      {!loading && !error && (
+        <div className="gis-floating-bar">
+          {/* Legends dropdown */}
+          <div className="gis-widget-box">
+            <button
+              type="button"
+              className="gis-widget-trigger"
+              onClick={() => setLegendOpen(o => !o)}
+              aria-expanded={legendOpen}
+              aria-controls="gis-legend-dropdown"
+            >
+              <span>Map legends</span>
+              <span aria-hidden="true">{legendOpen ? '▴' : '▾'}</span>
+            </button>
+            {legendOpen && (
+              <div id="gis-legend-dropdown" className="gis-widget-dropdown" role="note" aria-label="Flood risk legend">
+                {RISK_LEVELS.map(level => (
+                  <div key={level} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 0', gap: 12 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                      <span style={{ width: 11, height: 11, borderRadius: '50%', background: riskColor(level), display: 'inline-block' }} aria-hidden="true" />
+                      <span style={{ fontWeight: 600 }}>{level}</span>
+                    </span>
+                    <span className="text-xs text-muted">{LEVEL_RANGES[level]}</span>
+                  </div>
+                ))}
+                <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--color-border-light)', fontSize: '0.6875rem', color: '#92400e' }}>
+                  GeoNames ADM2 points · synthetic scenarios
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Search districts/stations widget */}
+          <div className="gis-widget-box gis-search-wrap">
+            <svg className="gis-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <label className="sr-only" htmlFor="gis-station-search">Search districts or states</label>
+            <input
+              id="gis-station-search"
+              type="search"
+              className="gis-search-input"
+              placeholder="Search districts…"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+            />
+            {searchMatches.length > 0 && (
+              <div className="gis-search-results" role="listbox" aria-label="Matching districts">
+                {searchMatches.map(d => (
+                  <button
+                    key={d.district_id}
+                    type="button"
+                    role="option"
+                    aria-selected={selectedDistrict?.district_id === d.district_id}
+                    className="gis-search-item"
+                    onClick={() => handleSelectFromSearch(d)}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{d.name}</div>
+                      <div className="text-xs text-muted">{d.state}</div>
+                    </div>
+                    <RiskBadge level={d.level} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* Legend */}
+      {/* Top-right basemap switcher + reset view */}
       {!loading && !error && (
-        <div style={{ position: 'absolute', bottom: 28, right: 10, zIndex: 1000 }}>
-          <RiskLegend />
+        <div className="gis-topright-controls">
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <div className="map-layer-toggle" role="group" aria-label="Basemap layer">
+              {Object.entries(BASEMAPS).map(([key, cfg]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`map-layer-btn${basemap === key ? ' active' : ''}`}
+                  onClick={() => setBasemap(key)}
+                  aria-pressed={basemap === key}
+                >
+                  {cfg.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="gis-widget-box"
+              style={{ padding: '6px 10px', fontWeight: 600, fontSize: '0.75rem', cursor: 'pointer' }}
+              onClick={() => {
+                setSelectedDistrict(null);
+                setResetTick(t => t + 1);
+              }}
+              title="Reset to India view"
+            >
+              Reset View
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom-left Selected Point Inspector (only when selected) */}
+      {!loading && !error && selectedDistrict && (
+        <div className="gis-inspector-card" role="region" aria-label="Selected district inspector">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--color-navy)' }}>
+                {selectedDistrict.name}
+              </div>
+              <div className="text-xs text-muted">{selectedDistrict.state}</div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              style={{ padding: '3px 8px' }}
+              onClick={() => setSelectedDistrict(null)}
+              aria-label="Close selected district"
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <RiskBadge level={selectedDistrict.level} probability={selectedDistrict.probability} size="lg" />
+            <span className="text-xs text-muted">
+              {selectedDistrict.rainfall_scenario?.replace('synthetic-', 'Synthetic ') ?? 'Scenario'}
+            </span>
+          </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--color-text-secondary)', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, background: 'var(--color-surface-subtle)', padding: 6, borderRadius: 4, marginBottom: 10 }}>
+            <div><span className="text-muted">1d:</span> <strong>{selectedDistrict.rain_1d} mm</strong></div>
+            <div><span className="text-muted">3d:</span> <strong>{selectedDistrict.rain_3d} mm</strong></div>
+            <div><span className="text-muted">7d:</span> <strong>{selectedDistrict.rain_7d} mm</strong></div>
+          </div>
+          <Link
+            to={`/predict?district_id=${selectedDistrict.district_id}`}
+            className="btn btn-sm btn-primary"
+            style={{ width: '100%', justifyContent: 'center' }}
+          >
+            Simulate in Predictor →
+          </Link>
+        </div>
+      )}
+
+      {/* Bottom-right CWC-style Layer Filter Checkbox Panel */}
+      {!loading && !error && (
+        <div className="gis-layer-panel" role="group" aria-label="Filter map by risk level">
+          {RISK_LEVELS.map(level => (
+            <label key={level} className="gis-layer-row">
+              <span className="gis-layer-check">
+                <input
+                  type="checkbox"
+                  checked={enabledLevels[level]}
+                  onChange={() => toggleLevel(level)}
+                />
+                <span
+                  style={{ width: 10, height: 10, borderRadius: '50%', background: riskColor(level), display: 'inline-block', flexShrink: 0 }}
+                  aria-hidden="true"
+                />
+                <span>{level} risk</span>
+              </span>
+              <span className="text-xs text-muted">{countsByLevel[level]}</span>
+            </label>
+          ))}
         </div>
       )}
 
       {loading && (
         <div style={{
           position: 'absolute', inset: 0, zIndex: 1000,
-          background: 'rgba(255,255,255,0.85)',
+          background: 'rgba(255,255,255,0.86)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          borderRadius: 'var(--radius-lg)',
         }}>
-          <LoadingState message="Loading risk map…" />
+          <LoadingState message="Loading India GIS risk layer…" />
         </div>
       )}
 
@@ -128,7 +365,6 @@ export default function RiskMap({ data, loading, error, onRetry, height = 500 })
           position: 'absolute', inset: 0, zIndex: 1000,
           background: '#fff',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          borderRadius: 'var(--radius-lg)',
         }}>
           <ErrorState error={error} onRetry={onRetry} />
         </div>
@@ -137,17 +373,25 @@ export default function RiskMap({ data, loading, error, onRetry, height = 500 })
       <MapContainer
         center={INDIA_CENTER}
         zoom={INDIA_ZOOM}
+        zoomControl={false}
         style={{ height: '100%', width: '100%' }}
         scrollWheelZoom
         aria-label="India flood risk map"
       >
+        <ZoomControl position="topright" />
         <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          key={basemap}
+          url={activeLayer.url}
+          attribution={activeLayer.attribution}
         />
-        {data?.districts && <FitBounds districts={data.districts} />}
-        {data?.districts?.map(d => (
-          <DistrictMarker key={d.district_id} district={d} />
+        <MapController selectedDistrict={selectedDistrict} resetTick={resetTick} />
+        {visibleDistricts.map(d => (
+          <DistrictMarker
+            key={d.district_id}
+            district={d}
+            isSelected={selectedDistrict?.district_id === d.district_id}
+            onSelect={setSelectedDistrict}
+          />
         ))}
       </MapContainer>
     </div>

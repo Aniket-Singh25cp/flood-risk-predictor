@@ -80,6 +80,20 @@ assignment is not geographically calibrated. The backend applies its heuristic t
 illustrate how conditions change scores. This fixture must not be used to train, validate, or report
 model performance. It is separate from the CAMELS-IND catchment-level experiment.
 
+## Offline synthetic training benchmark
+
+Run `python -m ml.src.train --synthetic` to recreate
+`data/sample/synthetic_training_benchmark.csv` and smoke-test the training pipeline. The rows contain
+the model's six numeric inputs, a generated binary `flood` target, and
+`data_provenance=synthetic-benchmark-v1`. Rainfall windows are cumulative; labels are generated from
+a synthetic score rule with noise and a chosen class rate, not from observed flood records.
+
+This benchmark has no real district, state, river-location, or event-history labels. It does not fill
+missing values in real datasets, validate geographic risk patterns, or support operational
+predictions. In particular, it must not be used to assign flood risk to Uttar Pradesh or other
+districts, or to report model performance. The trainer refuses to save benchmark-derived models to
+`ml/models/model.joblib`; production predictions remain unchanged.
+
 ## Preparation status
 
 Run `python data/prepare_data.py` to clean the available district, event, and state data into `data/processed/`.

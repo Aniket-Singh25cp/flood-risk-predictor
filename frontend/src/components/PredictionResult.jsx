@@ -73,12 +73,6 @@ export default function PredictionResult({ result, inputs = {}, location }) {
           })}
         </div>
 
-        {result.model_provenance === 'synthetic-benchmark-v1' && (
-          <p className="result-provenance">
-            Synthetic benchmark model; not validated against observed district flood outcomes.
-          </p>
-        )}
-
         <p className="result-disclaimer">
           {result.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
         </p>

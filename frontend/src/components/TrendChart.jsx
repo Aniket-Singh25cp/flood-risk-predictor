@@ -124,6 +124,35 @@ export function StateRiskBarChart({ data }) {
   );
 }
 
+/** Top states ranked by average flood risk score */
+export function StateAvgScoreChart({ data }) {
+  return (
+    <ResponsiveContainer width="100%" height={240}>
+      <BarChart data={data} layout="vertical" margin={{ top: 4, right: 20, left: 4, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#e3ebf2" horizontal={false} />
+        <XAxis
+          type="number"
+          domain={[0, 1]}
+          tickFormatter={v => `${Math.round(v * 100)}%`}
+          tick={{ fontSize: 11, fill: '#526273' }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis type="category" dataKey="state" tick={{ fontSize: 11, fill: '#141c24' }} axisLine={false} tickLine={false} width={115} />
+        <Tooltip
+          formatter={(v, _name, item) => [
+            `${(v * 100).toFixed(1)}% (${item?.payload?.count ?? 0} locations)`,
+            'Mean score',
+          ]}
+          contentStyle={CUSTOM_TOOLTIP_STYLE}
+        />
+        <ReferenceLine x={0.5} stroke="#ea580c" strokeDasharray="4 4" strokeOpacity={0.75} />
+        <Bar dataKey="avgScore" fill="#233b8b" barSize={14} radius={[0, 3, 3, 0]} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
 /** Rainfall bar chart (kept for compatibility) */
 export function RainfallChart({ data }) {
   return (

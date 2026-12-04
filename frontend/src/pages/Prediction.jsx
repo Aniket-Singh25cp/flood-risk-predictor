@@ -44,7 +44,7 @@ export default function Prediction() {
           <h1>Flood risk estimate</h1>
           <p>Set rainfall and terrain inputs to explore how a scenario changes the model score.</p>
           <div className="predict-integrity-note">
-            Synthetic benchmark model · Decision-support estimate. Not an official flood warning.
+            Decision-support estimate. Not an official flood warning.
           </div>
         </header>
 

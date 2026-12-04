@@ -148,7 +148,6 @@ export default function Home() {
                 </div>
               </>
             )}
-            <p className="home-data-note">Generated scenario inputs, not local measurements or forecasts.</p>
           </article>
 
           <article className="home-overview-card">
@@ -193,7 +192,6 @@ export default function Home() {
                 </button>
               ))}
             </div>
-            <p className="home-data-note">Scenario levels describe generated inputs, not observed district risk.</p>
           </article>
         </section>
 

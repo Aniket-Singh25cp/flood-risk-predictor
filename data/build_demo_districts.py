@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import random
 import zipfile
 from pathlib import Path
 
@@ -15,11 +16,12 @@ PREFERRED_IDS = {
     "Lucknow District": 3,
     "Ernakulam": 4,
 }
-DEMO_RAINFALL = {
-    0: (0.0, 0.0, 0.0),
-    1: (50.0, 150.0, 250.0),
-    2: (70.0, 180.0, 300.0),
-    3: (100.0, 250.0, 400.0),
+SCENARIO_PROFILES = {
+    "dry": ((0.0, 5.0), (0.0, 15.0), (0.0, 30.0)),
+    "light": ((0.0, 20.0), (5.0, 50.0), (10.0, 100.0)),
+    "moderate": ((10.0, 50.0), (10.0, 100.0), (20.0, 200.0)),
+    "heavy": ((25.0, 100.0), (50.0, 200.0), (75.0, 300.0)),
+    "intense": ((60.0, 180.0), (100.0, 350.0), (150.0, 500.0)),
 }
 FIELDS = [
     "district_id",
@@ -29,11 +31,24 @@ FIELDS = [
     "latitude",
     "longitude",
     "elevation_m",
+    "rainfall_scenario",
     "rain_1d",
     "rain_3d",
     "rain_7d",
     "synthetic_inputs",
 ]
+
+
+def make_rainfall_scenario(geonames_id: int) -> tuple[str, float, float, float]:
+    scenarios = list(SCENARIO_PROFILES)
+    scenario = scenarios[geonames_id % len(scenarios)]
+    rng = random.Random(geonames_id)
+    rain_1d_range, extra_two_days_range, extra_four_days_range = SCENARIO_PROFILES[scenario]
+
+    rain_1d = round(rng.uniform(*rain_1d_range), 1)
+    rain_3d = round(rain_1d + rng.uniform(*extra_two_days_range), 1)
+    rain_7d = round(rain_3d + rng.uniform(*extra_four_days_range), 1)
+    return scenario, rain_1d, rain_3d, rain_7d
 
 
 def build_rows() -> list[dict[str, str | int | float | bool]]:
@@ -73,7 +88,7 @@ def build_rows() -> list[dict[str, str | int | float | bool]]:
         state = state.removeprefix("State of ")
         source_id = int(row[0])
         district_id = PREFERRED_IDS[row[2]] if row[2] in PREFERRED_IDS else source_id
-        rainfall = DEMO_RAINFALL[district_id % len(DEMO_RAINFALL)]
+        scenario, rain_1d, rain_3d, rain_7d = make_rainfall_scenario(source_id)
         result.append(
             {
                 "district_id": district_id,
@@ -83,9 +98,10 @@ def build_rows() -> list[dict[str, str | int | float | bool]]:
                 "latitude": float(row[4]),
                 "longitude": float(row[5]),
                 "elevation_m": float(row[16]) if row[16] else "",
-                "rain_1d": rainfall[0],
-                "rain_3d": rainfall[1],
-                "rain_7d": rainfall[2],
+                "rainfall_scenario": scenario,
+                "rain_1d": rain_1d,
+                "rain_3d": rain_3d,
+                "rain_7d": rain_7d,
                 "synthetic_inputs": True,
             }
         )
@@ -102,7 +118,7 @@ def main() -> None:
         writer = csv.DictWriter(output, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(rows)
-    print(f"Wrote {len(rows):,} GeoNames ADM2 demo points to {OUTPUT_PATH.relative_to(REPO_ROOT)}")
+    print(f"Wrote {len(rows):,} GeoNames ADM2 scenario points to {OUTPUT_PATH.relative_to(REPO_ROOT)}")
     print("Rainfall inputs are synthetic and intended only for the illustrative map.")
 
 

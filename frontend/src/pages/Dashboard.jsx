@@ -47,14 +47,14 @@ export default function Dashboard() {
       <header className="page-header">
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h1>Flood Risk Demo Dashboard</h1>
-            <p>Illustrative heuristic scores at GeoNames ADM2 points using synthetic rainfall—not live conditions or official district boundaries.</p>
+            <h1>Flood Risk Scenario Explorer</h1>
+            <p>Compare explicitly synthetic rainfall scenarios across GeoNames ADM2 points. Values are not current district conditions or official boundaries.</p>
           </div>
           {!loading && !error && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              {isMock && <span className="mock-notice">Synthetic demo inputs</span>}
+              {isMock && <span className="mock-notice">Synthetic scenarios</span>}
               <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                Illustrative dataset
+                Scenario dataset
               </span>
             </div>
           )}
@@ -86,7 +86,7 @@ export default function Dashboard() {
         />
         <StatCard
           label="Scoring status"
-          value={loading ? null : error ? 'Offline' : 'Demo'}
+          value={loading ? null : error ? 'Offline' : 'Scenarios'}
           sub={error ? 'API unavailable' : 'Synthetic inputs + heuristic'}
           accent={error ? 'severe' : 'low'}
           loading={loading}
@@ -116,7 +116,7 @@ export default function Dashboard() {
             <div className="card">
               <div className="card-header">
                 <span className="card-title">District Risk Summary</span>
-                {isMock && <span className="mock-notice">Synthetic demo scores</span>}
+                {isMock && <span className="mock-notice">Synthetic scenario scores</span>}
               </div>
               <div className="data-table-wrap">
                 <table className="data-table" aria-label="Illustrative demo scores by GeoNames point">
@@ -125,7 +125,7 @@ export default function Dashboard() {
                       <th scope="col">District</th>
                       <th scope="col">State</th>
                       <th scope="col">Risk Level</th>
-                      <th scope="col">Probability</th>
+                      <th scope="col">Heuristic score</th>
                     </tr>
                   </thead>
                   <tbody>

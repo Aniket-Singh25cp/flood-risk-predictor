@@ -52,12 +52,16 @@ with FastAPI's error list.
 {
   "districts": [
     {"district_id": 1, "name": "Patna", "state": "Bihar", "latitude": 25.41667, "longitude": 85.16667,
-     "probability": 0.4013, "is_flood": false, "level": "Medium", "mock": true}
+     "rainfall_scenario": "synthetic-light", "rain_1d": 6.7, "rain_3d": 40.9, "rain_7d": 65.0,
+     "probability": 0.0423, "is_flood": false, "level": "Low", "mock": true}
   ],
   "disclaimer": "Decision-support estimate. Not an official flood warning."
 }
 ```
-`mock: true` indicates that rainfall inputs and resulting heuristic scores are synthetic demo values.
+`rainfall_scenario` names a synthetic hypothetical pattern (`synthetic-dry`, `synthetic-light`,
+`synthetic-moderate`, `synthetic-heavy`, or `synthetic-intense`); `rain_1d`, `rain_3d`, and `rain_7d`
+contain varied cumulative rainfall inputs in mm. `mock: true` indicates that rainfall inputs and
+resulting heuristic scores are synthetic scenario values.
 Locations are GeoNames ADM2 points; they are not district boundaries or verified official centroids.
 These scores are not observations, forecasts, or outputs from the separate experimental CAMELS-IND model.
 

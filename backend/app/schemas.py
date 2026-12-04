@@ -37,6 +37,10 @@ class DistrictRisk(BaseModel):
     state: str
     latitude: float
     longitude: float
+    rainfall_scenario: str
+    rain_1d: float
+    rain_3d: float
+    rain_7d: float
     probability: float
     is_flood: bool
     level: str

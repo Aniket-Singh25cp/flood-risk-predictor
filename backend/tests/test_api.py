@@ -115,10 +115,25 @@ def test_risk_map_shape_and_mock_flag():
     assert r.status_code == 200
     districts = r.json()["districts"]
     assert len(districts) == 763
+    assert {"rainfall_scenario", "rain_1d", "rain_3d", "rain_7d"} <= set(districts[0])
     assert all(d["mock"] is True and d["level"] in LEVELS and isinstance(d["is_flood"], bool) for d in districts)
     assert {district["district_id"] for district in districts} == {
         district["id"] for district in client.get("/districts").json()
     }
+    assert all(d["rain_1d"] <= d["rain_3d"] <= d["rain_7d"] for d in districts)
+
+
+def test_risk_map_has_diverse_explicit_rainfall_scenarios():
+    districts = client.get("/risk-map").json()["districts"]
+
+    assert {district["rainfall_scenario"] for district in districts} == {
+        "synthetic-dry",
+        "synthetic-light",
+        "synthetic-moderate",
+        "synthetic-heavy",
+        "synthetic-intense",
+    }
+    assert len({(d["rain_1d"], d["rain_3d"], d["rain_7d"]) for d in districts}) >= 700
 
 
 @pytest.mark.parametrize(("probability", "expected"), [(0.49, False), (0.5, True)])
@@ -138,7 +153,7 @@ def test_risk_map_classification_matches_rounded_probability(monkeypatch):
     assert all(d["probability"] == 0.5 and d["is_flood"] is True for d in districts)
 
 
-def test_mock_map_shows_every_risk_level_so_the_ui_can_be_built():
+def test_synthetic_map_shows_every_risk_level():
     levels = {d["level"] for d in client.get("/risk-map").json()["districts"]}
     assert levels == set(LEVELS)
 

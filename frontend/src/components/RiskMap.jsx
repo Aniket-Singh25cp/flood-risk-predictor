@@ -51,7 +51,7 @@ function DistrictMarker({ district }) {
         weight:      2,
         opacity:     1,
       }}
-      aria-label={`${district.name}, ${district.state}: ${level} risk, ${pct}`}
+      aria-label={`${district.name}, ${district.state}: ${level} risk, heuristic score ${pct}`}
     >
       <Popup>
         <div style={{ minWidth: 180, fontFamily: 'var(--font-sans)' }}>
@@ -66,14 +66,20 @@ function DistrictMarker({ district }) {
             <RiskBadge level={district.level} />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <span style={{ fontSize: '0.8125rem', color: '#374151' }}>Probability</span>
+            <span style={{ fontSize: '0.8125rem', color: '#374151' }}>Heuristic score</span>
             <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{pct}</span>
           </div>
           {district.mock && (
             <div style={{ fontSize: '0.6875rem', color: '#92400e', background: '#fef3c7', padding: '3px 6px', borderRadius: 4, textAlign: 'center' }}>
-              Synthetic inputs — illustrative scores, not live conditions
+              <strong>{district.rainfall_scenario.replace('synthetic-', 'Synthetic ')}</strong>
             </div>
           )}
+          <div style={{ fontSize: '0.75rem', color: '#374151', marginTop: 8 }}>
+            Hypothetical rainfall (mm): 1-day {district.rain_1d}, 3-day {district.rain_3d}, 7-day {district.rain_7d}
+          </div>
+          <div style={{ fontSize: '0.6875rem', color: '#92400e', marginTop: 6, lineHeight: 1.4 }}>
+            Synthetic scenario values, not observations or a forecast.
+          </div>
           <div style={{ fontSize: '0.6875rem', color: '#6b7280', marginTop: 8, lineHeight: 1.4 }}>
             Decision-support estimate. Not an official flood warning.
           </div>
@@ -88,12 +94,12 @@ export default function RiskMap({ data, loading, error, onRetry, height = 500 })
 
   return (
     <div style={{ position: 'relative', height }}>
-      {/* Mock data notice */}
+      {/* Synthetic scenario notice */}
       {isMock && !loading && !error && (
         <div style={{ position: 'absolute', top: 10, left: 10, zIndex: 1000 }}>
           <span className="mock-notice">
             ⚠ <a href="https://www.geonames.org/export/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
-              GeoNames ADM2 points (CC BY 4.0); synthetic inputs
+              GeoNames ADM2 points (CC BY 4.0); synthetic scenarios, not live data
             </a>
           </span>
         </div>

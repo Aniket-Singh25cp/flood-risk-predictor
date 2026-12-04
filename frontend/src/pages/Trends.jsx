@@ -31,7 +31,7 @@ export default function Trends() {
             <h1>Illustrative Risk Trends</h1>
             <p>Synthetic-rainfall heuristic scores—not observed history or a live forecast.</p>
           </div>
-          {trendData?.mock && <span className="mock-notice">Synthetic demo inputs</span>}
+          {trendData?.mock && <span className="mock-notice">Synthetic scenarios</span>}
         </div>
       </header>
 
@@ -58,7 +58,7 @@ export default function Trends() {
             <span className="card-title">
               {activeDistrict ? `${activeDistrict.name} — Heuristic Score` : 'Heuristic Score'}
             </span>
-            {trendData?.mock && <span className="mock-notice">Synthetic inputs</span>}
+            {trendData?.mock && <span className="mock-notice">Synthetic scenarios</span>}
           </div>
           <div className="card-body">
             {trendLoading && <LoadingState message="Loading illustrative trend…" />}

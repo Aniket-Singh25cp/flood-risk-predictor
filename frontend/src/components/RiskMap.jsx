@@ -68,6 +68,7 @@ function DistrictMarker({ district, isSelected, onSelect }) {
   const color = riskColor(district.level);
   const level = riskLabel(district.level);
   const pct   = formatProbability(district.probability);
+  const scoreLabel = district.model_version === 'heuristic-0.1' ? 'Heuristic score' : 'Model score';
 
   return (
     <CircleMarker
@@ -83,7 +84,7 @@ function DistrictMarker({ district, isSelected, onSelect }) {
         weight:      isSelected ? 2.5 : 1,
         opacity:     1,
       }}
-      aria-label={`${district.name}, ${district.state}: ${level} risk, heuristic score ${pct}`}
+      aria-label={`${district.name}, ${district.state}: ${level} risk, ${scoreLabel.toLowerCase()} ${pct}`}
     >
       <Popup>
         <div style={{ minWidth: 195, fontFamily: 'var(--font-sans)' }}>
@@ -98,12 +99,17 @@ function DistrictMarker({ district, isSelected, onSelect }) {
             <RiskBadge level={district.level} />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span style={{ fontSize: '0.8125rem', color: '#374151' }}>Heuristic score</span>
+            <span style={{ fontSize: '0.8125rem', color: '#374151' }}>{scoreLabel}</span>
             <span style={{ fontWeight: 600, fontSize: '0.875rem' }}>{pct}</span>
           </div>
           <div style={{ fontSize: '0.75rem', color: '#374151', marginBottom: 8 }}>
             Synthetic rain (mm): 1d {district.rain_1d} · 3d {district.rain_3d} · 7d {district.rain_7d}
           </div>
+          {district.inputs_assumed?.length > 0 && (
+            <div style={{ fontSize: '0.6875rem', color: '#92400e', marginBottom: 8 }}>
+              Synthetic training-set medians used for: {district.inputs_assumed.join(', ')}
+            </div>
+          )}
           <Link
             to={`/predict?district_id=${district.district_id}`}
             className="btn btn-sm btn-primary"

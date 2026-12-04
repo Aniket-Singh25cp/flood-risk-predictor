@@ -165,7 +165,7 @@ export default function PredictionForm({ onResult }) {
             </select>
             {districtsError
               ? <span className="form-error" role="alert">Could not load district points. Enter coordinates instead.</span>
-              : <span className="form-hint">Scores are illustrative heuristic estimates, not trained district predictions.</span>}
+              : <span className="form-hint">Uses a synthetic-trained demo model, not verified district flood observations.</span>}
           </div>
         ) : (
           <div className="predict-grid-2">
@@ -235,6 +235,9 @@ export default function PredictionForm({ onResult }) {
             <FormField key={name} name={name} value={values[name]} error={errors[name]} onChange={handleChange} />
           ))}
         </div>
+        <p className="form-hint">
+          Blank optional inputs use medians from the synthetic training benchmark.
+        </p>
       </fieldset>
 
       {/* Submit error */}
@@ -263,7 +266,7 @@ export default function PredictionForm({ onResult }) {
           aria-busy={loading}
           style={{ flex: 1, maxWidth: 320 }}
         >
-          {loading ? <LoadingState inline message="Calculating score…" /> : 'Run Heuristic Estimate'}
+          {loading ? <LoadingState inline message="Calculating estimate…" /> : 'Run Model Estimate'}
         </button>
         <button type="reset" className="btn btn-secondary btn-lg" disabled={loading}>
           Clear

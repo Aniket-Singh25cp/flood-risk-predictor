@@ -39,9 +39,10 @@ export default function PredictionResult({ result }) {
 
   const pct = formatProbability(result.probability);
   const cls = riskClass(result.level);
+  const scoreLabel = result.model_version === 'heuristic-0.1' ? 'Heuristic score' : 'Model score';
 
   return (
-    <div role="region" aria-label="Flood risk heuristic estimate result">
+    <div role="region" aria-label={`Flood risk ${scoreLabel.toLowerCase()} result`}>
       {/* Score dial */}
       <div style={{
         display: 'flex',
@@ -82,7 +83,7 @@ export default function PredictionResult({ result }) {
       <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', marginBottom: 6, color: 'var(--color-text-secondary)' }}>
-            <span>Heuristic score</span>
+            <span>{scoreLabel}</span>
             <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{pct}</span>
           </div>
           <div style={{ position: 'relative' }}>
@@ -112,7 +113,7 @@ export default function PredictionResult({ result }) {
 
         {typeof result.is_flood === 'boolean' && (
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', borderTop: '1px solid var(--color-border-light)', paddingTop: 10 }}>
-            <span style={{ color: 'var(--color-text-secondary)' }}>Cutoff (≥ 0.50)</span>
+            <span style={{ color: 'var(--color-text-secondary)' }}>Cutoff (≥ {(result.threshold ?? 0.5).toFixed(4)})</span>
             <span style={{ fontWeight: 600, color: result.is_flood ? 'var(--risk-severe-text)' : 'var(--risk-low-text)' }}>
               {result.is_flood ? 'Above flood cutoff' : 'Below flood cutoff'}
             </span>
@@ -120,6 +121,18 @@ export default function PredictionResult({ result }) {
         )}
 
         <InputsUsedList inputs={result.inputs_used} />
+
+        {result.inputs_assumed?.length > 0 && (
+          <div className="disclaimer" role="note">
+            Missing inputs use synthetic training-set medians: {result.inputs_assumed.join(', ')}.
+          </div>
+        )}
+
+        {result.model_provenance === 'synthetic-benchmark-v1' && (
+          <div className="disclaimer" role="note">
+            This model was trained on synthetic benchmark records and has not been validated against observed district flood outcomes.
+          </div>
+        )}
 
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', borderTop: '1px solid var(--color-border-light)', paddingTop: 10 }}>
           <span style={{ color: 'var(--color-text-secondary)' }}>Scoring version</span>

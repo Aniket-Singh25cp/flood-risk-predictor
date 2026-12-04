@@ -8,9 +8,9 @@ Base URL (dev): `http://localhost:8000`. All bodies are JSON. Every risk respons
 
 | Endpoint | Method | Status | Purpose |
 |---|---|---|---|
-| `/health` | GET | live | Liveness and heuristic scoring version |
-| `/predict` | POST | live (heuristic scoring only) | Illustrative score, fixed-threshold classification and risk level |
-| `/risk-map` | GET | live, **synthetic demo inputs** | Illustrative heuristic score for each GeoNames ADM2 point |
+| `/health` | GET | live | Liveness and active scoring version |
+| `/predict` | POST | live (synthetic benchmark model) | Model estimate, artifact-threshold classification and risk level |
+| `/risk-map` | GET | live, **synthetic demo inputs and model** | Synthetic-model estimate for each GeoNames ADM2 point |
 | `/districts` | GET | live | GeoNames ADM2 points and elevation values |
 | `/trend` | GET | live, **synthetic demo inputs** | Multi-day illustrative heuristic trend |
 | `/history` | GET | live, **no verified events loaded** | Past flood events for a district |
@@ -32,20 +32,25 @@ Request (either `district_id` or both `latitude` and `longitude` is required):
 Response 200:
 ```json
 {
-  "probability": 0.8868,
+  "probability": 0.9947,
+  "threshold": 0.7478792154171069,
   "is_flood": true,
   "level": "Severe",
   "inputs_used": ["rain_1d", "rain_3d", "rain_7d", "river_level_m", "soil_saturation", "elevation_m"],
-  "model_version": "heuristic-0.1",
+  "inputs_assumed": [],
+  "model_version": "synthetic-benchmark-demo-v1",
+  "model_provenance": "synthetic-benchmark-v1",
   "disclaimer": "Decision-support estimate. Not an official flood warning."
 }
 ```
-`probability` is the output of the project's illustrative heuristic, not a calibrated or trained district
-flood probability. `is_flood` is true when the score is greater than or equal to the heuristic's fixed
-0.5 cutoff on the returned probability (rounded to four decimal places). `level` is one of `Low`,
-`Medium`, `High`, `Severe` and is a separate severity band.
-The CAMELS-IND artifact is experimental and is not loaded by these endpoints. Invalid input returns 422
-with FastAPI's error list.
+`probability` is from a classifier trained on generated benchmark rows; it is not a calibrated or
+validated district flood probability. `model_provenance` identifies the training labels as synthetic.
+`threshold` is loaded from the separate demo artifact and `is_flood` is true when the rounded
+probability is greater than or equal to it. `inputs_assumed` lists optional model features omitted by
+the caller and filled using training-split medians from the synthetic benchmark. `level` is one of
+`Low`, `Medium`, `High`, `Severe` and is a separate fixed severity band. The `ml/models/model.joblib`
+production artifact is not overwritten; a missing demo artifact falls back to the heuristic. Invalid
+input returns 422 with FastAPI's error list.
 
 ## GET /risk-map
 ```json
@@ -53,15 +58,22 @@ with FastAPI's error list.
   "districts": [
     {"district_id": 1, "name": "Patna", "state": "Bihar", "latitude": 25.41667, "longitude": 85.16667,
      "rainfall_scenario": "synthetic-light", "rain_1d": 6.7, "rain_3d": 40.9, "rain_7d": 65.0,
-     "probability": 0.0423, "is_flood": false, "level": "Low", "mock": true}
+     "probability": 0.0033, "is_flood": false, "level": "Low",
+     "inputs_assumed": ["river_level_m", "soil_saturation"],
+     "model_version": "synthetic-benchmark-demo-v1", "mock": true}
   ],
+  "threshold": 0.7478792154171069,
+  "model_version": "synthetic-benchmark-demo-v1",
+  "model_provenance": "synthetic-benchmark-v1",
   "disclaimer": "Decision-support estimate. Not an official flood warning."
 }
 ```
 `rainfall_scenario` names a synthetic hypothetical pattern (`synthetic-dry`, `synthetic-light`,
 `synthetic-moderate`, `synthetic-heavy`, or `synthetic-intense`); `rain_1d`, `rain_3d`, and `rain_7d`
-contain varied cumulative rainfall inputs in mm. `mock: true` indicates that rainfall inputs and
-resulting heuristic scores are synthetic scenario values.
+contain varied cumulative rainfall inputs in mm. `mock: true` indicates that rainfall inputs are synthetic scenario values. Model scores are produced
+by the synthetic benchmark model and are not observed or validated district flood risk. Missing
+river-level and soil-saturation inputs use training-split medians; each row lists these under
+`inputs_assumed`. The top-level `threshold` is the artifact cutoff used for `is_flood`.
 Locations are GeoNames ADM2 points; they are not district boundaries or verified official centroids.
 These scores are not observations, forecasts, or outputs from the separate experimental CAMELS-IND model.
 

@@ -24,10 +24,13 @@ class PredictRequest(BaseModel):
 
 class PredictResponse(BaseModel):
     probability: float = Field(ge=0, le=1)
+    threshold: float = Field(ge=0, le=1)
     is_flood: bool
     level: str
     inputs_used: list[str]
+    inputs_assumed: list[str] = Field(default_factory=list)
     model_version: str
+    model_provenance: str | None = None
     disclaimer: str
 
 
@@ -44,11 +47,16 @@ class DistrictRisk(BaseModel):
     probability: float
     is_flood: bool
     level: str
+    inputs_assumed: list[str] = Field(default_factory=list)
+    model_version: str
     mock: bool = True
 
 
 class RiskMapResponse(BaseModel):
     districts: list[DistrictRisk]
+    threshold: float = Field(ge=0, le=1)
+    model_version: str
+    model_provenance: str | None = None
     disclaimer: str
 
 

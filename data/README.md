@@ -76,9 +76,9 @@ python data/build_demo_districts.py
 The fixture's `rainfall_scenario` column cycles through five explicitly synthetic hypothetical
 patterns. `rain_1d`, `rain_3d`, and `rain_7d` are varied, cumulative inputs in millimetres, generated
 deterministically from each GeoNames ID. They are not observed or forecast rainfall, and the scenario
-assignment is not geographically calibrated. The backend applies its heuristic to these inputs to
-illustrate how conditions change scores. This fixture must not be used to train, validate, or report
-model performance. It is separate from the CAMELS-IND catchment-level experiment.
+assignment is not geographically calibrated. The backend applies the clearly labeled synthetic demo
+model to these inputs to illustrate scenario changes. This fixture must not be used to train, validate,
+or report model performance. It is separate from the CAMELS-IND catchment-level experiment.
 
 ## Offline synthetic training benchmark
 
@@ -88,11 +88,13 @@ the model's six numeric inputs, a generated binary `flood` target, and
 `data_provenance=synthetic-benchmark-v1`. Rainfall windows are cumulative; labels are generated from
 a synthetic score rule with noise and a chosen class rate, not from observed flood records.
 
-This benchmark has no real district, state, river-location, or event-history labels. It does not fill
-missing values in real datasets, validate geographic risk patterns, or support operational
-predictions. In particular, it must not be used to assign flood risk to Uttar Pradesh or other
-districts, or to report model performance. The trainer refuses to save benchmark-derived models to
-`ml/models/model.joblib`; production predictions remain unchanged.
+This benchmark has no real district, state, river-location, or event-history labels. Its generated
+labels are derived from a synthetic score rule with noise; a classifier trained on it learns that
+generator, not observed flood outcomes. It does not fill missing values in real datasets, validate
+geographic risk patterns, or support operational predictions. Its separate
+`ml/models/synthetic_demo_model.joblib` artifact is used only for clearly disclosed demonstrations;
+never present its scores or metrics as real or validated district flood predictions. The trainer
+continues to refuse saving benchmark-derived models to `ml/models/model.joblib`.
 
 ## Preparation status
 

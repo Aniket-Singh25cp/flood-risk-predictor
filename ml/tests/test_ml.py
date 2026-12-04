@@ -1,3 +1,4 @@
+import joblib
 import pandas as pd
 import pytest
 
@@ -61,6 +62,19 @@ def test_synthetic_benchmark_has_complete_features_and_explicit_provenance():
     assert df[FEATURES].notna().all().all()
 
 
+def test_committed_synthetic_benchmark_trains_without_writing_production_artifact():
+    from ml.src.train import SYNTHETIC_OUTPUT_PATH, SYNTHETIC_PROVENANCE, run
+
+    df = pd.read_csv(SYNTHETIC_OUTPUT_PATH)
+    assert df["data_provenance"].eq(SYNTHETIC_PROVENANCE).all()
+
+    result = run(df, save=False)
+
+    assert result["best"] in result["results"]
+    for metrics in result["results"].values():
+        assert {"recall", "precision", "f1", "roc_auc", "pr_auc", "tp", "fp", "fn", "tn"} <= set(metrics)
+
+
 def test_synthetic_benchmark_cannot_be_saved_as_production_model(tmp_path, monkeypatch):
     from ml.src import train
 
@@ -71,6 +85,26 @@ def test_synthetic_benchmark_cannot_be_saved_as_production_model(tmp_path, monke
         train.run(train.make_synthetic(n=500), save=True)
 
     assert not model_path.exists()
+
+
+def test_committed_benchmark_saves_separate_synthetic_demo_artifact(tmp_path, monkeypatch):
+    from ml.src import train
+
+    demo_path = tmp_path / "synthetic_demo_model.joblib"
+    production_path = tmp_path / "model.joblib"
+    monkeypatch.setattr(train, "DEMO_MODEL_PATH", demo_path)
+    monkeypatch.setattr(train, "MODEL_PATH", production_path)
+    df = pd.read_csv(train.SYNTHETIC_OUTPUT_PATH)
+
+    result = train.run(df, save=True, demo_model=True)
+
+    artifact = joblib.load(demo_path)
+    assert result["best"] in result["results"]
+    assert artifact["name"] == "synthetic-benchmark-demo-v1"
+    assert artifact["provenance"] == train.SYNTHETIC_PROVENANCE
+    assert set(artifact["features"]) == set(train.FEATURES)
+    assert set(artifact["feature_defaults"]) == set(train.FEATURES)
+    assert not production_path.exists()
 
 
 def test_training_split_uses_metadata_dates():

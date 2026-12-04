@@ -1,1 +1,1 @@
--r backend/requirements.txt
+# Python detection marker; Railway installs dependencies from backend/requirements.txt.

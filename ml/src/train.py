@@ -1,8 +1,10 @@
 """Train the flood-indicator model.
 
-Run `python -m ml.src.train --synthetic` to smoke-test the pipeline. For the
-CAMELS candidate, pass `--csv data/processed/training.csv`; its aligned
-`training_metadata.csv` provides dates for forward-in-time evaluation.
+Run `python -m ml.src.train --synthetic` to generate an explicitly labeled
+offline benchmark and smoke-test the pipeline. Synthetic data is never saved
+to the production model path. For the CAMELS candidate, pass
+`--csv data/processed/training.csv`; its aligned `training_metadata.csv`
+provides dates for forward-in-time evaluation.
 """
 
 from __future__ import annotations
@@ -22,7 +24,10 @@ from sklearn.preprocessing import StandardScaler
 from .evaluate import metrics_at_threshold, pick_threshold_for_recall
 
 FEATURES = ["rain_1d", "rain_3d", "rain_7d", "river_level_m", "soil_saturation", "elevation_m"]
+SYNTHETIC_PROVENANCE = "synthetic-benchmark-v1"
+REPO_ROOT = Path(__file__).resolve().parents[2]
 MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "model.joblib"
+SYNTHETIC_OUTPUT_PATH = REPO_ROOT / "data" / "sample" / "synthetic_training_benchmark.csv"
 TRAIN_END = pd.Timestamp("2004-12-31")
 VALIDATION_START = pd.Timestamp("2005-01-01")
 VALIDATION_END = pd.Timestamp("2012-12-31")
@@ -32,7 +37,7 @@ TRAIN_START = pd.Timestamp("1980-01-01")
 
 
 def make_synthetic(n: int = 4000, flood_rate: float = 0.05, seed: int = 42) -> pd.DataFrame:
-    """Fake, imbalanced data ONLY for testing the pipeline. Never report results from it."""
+    """Make fully synthetic rows ONLY for pipeline testing; never report their metrics."""
     rng = np.random.default_rng(seed)
     rain_1d = rng.gamma(2.0, 15.0, n)
     rain_3d = rain_1d + rng.gamma(2.0, 25.0, n)
@@ -52,6 +57,7 @@ def make_synthetic(n: int = 4000, flood_rate: float = 0.05, seed: int = 42) -> p
             "soil_saturation": soil,
             "elevation_m": elev,
             "flood": y,
+            "data_provenance": [SYNTHETIC_PROVENANCE] * n,
         }
     )
 
@@ -150,6 +156,13 @@ def run(
     save: bool = True,
     metadata: pd.DataFrame | None = None,
 ) -> dict:
+    if "data_provenance" in df.columns:
+        provenance = df["data_provenance"]
+        if provenance.isna().any() or not provenance.eq(SYNTHETIC_PROVENANCE).all():
+            raise ValueError("Training data provenance must be uniformly synthetic-benchmark-v1")
+        if save:
+            raise ValueError("Synthetic benchmark data cannot be saved to the production model artifact")
+
     missing_columns = [column for column in [*FEATURES, target] if column not in df.columns]
     if missing_columns:
         raise ValueError(f"Prepared training data is missing columns: {missing_columns}")
@@ -211,11 +224,16 @@ def main() -> None:
     args = ap.parse_args()
     if args.synthetic:
         df = make_synthetic()
-        print("WARNING: synthetic data. Metrics below are NOT results for the project.")
+        SYNTHETIC_OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(SYNTHETIC_OUTPUT_PATH, index=False)
+        print(f"Wrote explicitly synthetic benchmark data to {SYNTHETIC_OUTPUT_PATH.relative_to(REPO_ROOT)}")
+        print("WARNING: synthetic data. Metrics below are pipeline diagnostics, not project results.")
         metadata = None
+        synthetic = True
     elif args.csv:
         df = pd.read_csv(args.csv)
         metadata_path = Path(args.csv).with_name(f"{Path(args.csv).stem}_metadata.csv")
+        synthetic = "data_provenance" in df.columns
         if args.random_split:
             metadata = None
         else:
@@ -224,7 +242,9 @@ def main() -> None:
             metadata = pd.read_csv(metadata_path)
     else:
         ap.error("pass --synthetic or --csv PATH")
-    out = run(df, metadata=metadata)
+    if synthetic and not args.synthetic:
+        print("WARNING: synthetic benchmark data. Metrics are pipeline diagnostics, not project results.")
+    out = run(df, metadata=metadata, save=not synthetic)
     print(
         pd.DataFrame(out["results"])
         .T[["threshold", "recall", "precision", "f1", "roc_auc", "pr_auc", "fn", "fp"]]

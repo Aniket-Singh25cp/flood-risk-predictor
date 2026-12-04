@@ -49,6 +49,30 @@ def test_pipeline_runs_on_synthetic_data_without_saving():
     assert all(0 <= m["recall"] <= 1 for m in out["results"].values())
 
 
+def test_synthetic_benchmark_has_complete_features_and_explicit_provenance():
+    from ml.src.train import FEATURES, SYNTHETIC_PROVENANCE, make_synthetic
+
+    df = make_synthetic(n=500)
+
+    assert set([*FEATURES, "flood", "data_provenance"]).issubset(df.columns)
+    assert df["data_provenance"].eq(SYNTHETIC_PROVENANCE).all()
+    assert (df["rain_1d"] <= df["rain_3d"]).all()
+    assert (df["rain_3d"] <= df["rain_7d"]).all()
+    assert df[FEATURES].notna().all().all()
+
+
+def test_synthetic_benchmark_cannot_be_saved_as_production_model(tmp_path, monkeypatch):
+    from ml.src import train
+
+    model_path = tmp_path / "model.joblib"
+    monkeypatch.setattr(train, "MODEL_PATH", model_path)
+
+    with pytest.raises(ValueError, match="cannot be saved to the production model artifact"):
+        train.run(train.make_synthetic(n=500), save=True)
+
+    assert not model_path.exists()
+
+
 def test_training_split_uses_metadata_dates():
     from ml.src.train import split_data
 

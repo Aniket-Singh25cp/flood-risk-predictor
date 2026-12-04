@@ -58,7 +58,7 @@ Run `python data/eda_raw.py` to refresh the generated, factual raw-data profile 
 Suggested starting points are listed in the synopsis references: Kaggle flood datasets, India-WRIS, CWC, IMD, NRSC/Bhuvan.
 Check each licence and terms of use before using or redistributing data.
 
-## Synthetic India map fixture
+## Synthetic India rainfall scenarios
 
 `data/sample/indian_admin2_demo.csv` contains 763 GeoNames India ADM2 gazetteer points. The names,
 state labels and coordinates come from the [GeoNames India export](https://www.geonames.org/export/);
@@ -73,10 +73,12 @@ Rebuild the fixture after downloading the GeoNames India archive to the ignored 
 python data/build_demo_districts.py
 ```
 
-The fixture's rainfall columns (`rain_1d`, `rain_3d`, `rain_7d`) are generated synthetic scenarios,
-not observed or forecast rainfall. The backend applies its heuristic to those values only to make
-an illustrative presentation map. This fixture must not be used to train, validate, or report model
-performance. It is separate from the CAMELS-IND catchment-level experiment.
+The fixture's `rainfall_scenario` column cycles through five explicitly synthetic hypothetical
+patterns. `rain_1d`, `rain_3d`, and `rain_7d` are varied, cumulative inputs in millimetres, generated
+deterministically from each GeoNames ID. They are not observed or forecast rainfall, and the scenario
+assignment is not geographically calibrated. The backend applies its heuristic to these inputs to
+illustrate how conditions change scores. This fixture must not be used to train, validate, or report
+model performance. It is separate from the CAMELS-IND catchment-level experiment.
 
 ## Preparation status
 

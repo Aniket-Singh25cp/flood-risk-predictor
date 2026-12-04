@@ -67,7 +67,7 @@ export default function PredictionResult({ result }) {
             {pct}
           </span>
           <span style={{ fontSize: '0.6875rem', color: `var(--risk-${cls}-text)`, opacity: 0.8 }}>
-            probability
+            heuristic score
           </span>
         </div>
 
@@ -84,7 +84,7 @@ export default function PredictionResult({ result }) {
         {/* Probability bar */}
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', marginBottom: 6, color: 'var(--color-text-secondary)' }}>
-            <span>Flood probability</span>
+            <span>Heuristic score</span>
             <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{pct}</span>
           </div>
           <div style={{ position: 'relative' }}>

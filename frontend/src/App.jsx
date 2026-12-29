@@ -10,7 +10,6 @@ import Prediction   from './pages/Prediction.jsx';
 import RiskMapPage  from './pages/RiskMapPage.jsx';
 import Trends       from './pages/Trends.jsx';
 import Alerts       from './pages/Alerts.jsx';
-import Admin        from './pages/Admin.jsx';
 
 export default function App() {
   return (
@@ -25,7 +24,6 @@ export default function App() {
             <Route path="/risk-map"  element={<RiskMapPage />} />
             <Route path="/trends"    element={<Trends />} />
             <Route path="/alerts"    element={<Alerts />} />
-            <Route path="/admin"     element={<Admin />} />
             <Route path="*"          element={<NotFound />} />
           </Routes>
         </div>

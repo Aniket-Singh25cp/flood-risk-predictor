@@ -13,7 +13,6 @@ export default function RiskMapPage() {
   const [visibleCount, setVisibleCount] = useState(null);
 
   const districts = data?.districts ?? [];
-  const isMock = districts.some(d => d.mock);
 
   return (
     <main className="gis-stage" aria-label="Full India scenario score map">
@@ -31,9 +30,8 @@ export default function RiskMapPage() {
       <footer className="gis-footer-bar">
         <div className="gis-footer-stats">
           <span>
-            <strong>{loading ? '…' : visibleCount ?? districts.length}</strong> / {districts.length} GeoNames ADM2 points
+            <strong>{loading ? '…' : visibleCount ?? districts.length}</strong> / {districts.length} locations
           </span>
-          {isMock && <span className="mock-notice">Scenario data</span>}
           {data?.model_provenance === 'synthetic-benchmark-v1' && (
             <span className="mock-notice">Synthetic benchmark model</span>
           )}

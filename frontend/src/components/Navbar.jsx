@@ -14,7 +14,6 @@ const NAV_ITEMS = [
   { to: '/risk-map',  label: 'Risk Map'  },
   { to: '/trends',    label: 'Trends'    },
   { to: '/alerts',    label: 'Alerts'    },
-  { to: '/admin',     label: 'Admin'     },
 ];
 
 export default function Navbar() {

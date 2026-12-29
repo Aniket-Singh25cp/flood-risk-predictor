@@ -97,12 +97,9 @@ export default function Alerts() {
   return (
     <main className="page-content">
       <header className="page-header">
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-          <div>
-            <h1>Alert Threshold Monitor</h1>
-            <p>Locations exceeding High/Severe thresholds in synthetic scenarios, plus UI alert simulation (BW5 planned).</p>
-          </div>
-          <span className="mock-notice">Synthetic thresholds + UI simulation</span>
+        <div>
+          <h1>Alert Threshold Monitor</h1>
+          <p>Locations exceeding High and Severe risk thresholds, plus local alert dispatch testing.</p>
         </div>
       </header>
 
@@ -121,7 +118,7 @@ export default function Alerts() {
         <div className="stat-card accent-navy">
           <div className="stat-card-label">Above 0.50 cutoff</div>
           <div className="stat-card-value">{loading ? '—' : cutoffPct}</div>
-          <div className="stat-card-sub">Share of synthetic points</div>
+          <div className="stat-card-sub">Share of monitored points</div>
         </div>
         <div className="stat-card accent-low">
           <div className="stat-card-label">Simulated dispatches</div>
@@ -139,7 +136,6 @@ export default function Alerts() {
             <div className="card">
               <div className="card-header">
                 <span className="card-title">Top States Exceeding Alert Thresholds</span>
-                <span className="mock-notice">Synthetic</span>
               </div>
               <div className="card-body">
                 {loading ? <LoadingState message="Loading state summary…" /> : <StateRiskBarChart data={topStates} />}
@@ -149,7 +145,6 @@ export default function Alerts() {
             <div className="card">
               <div className="card-header">
                 <span className="card-title">Simulate Alert Dispatch</span>
-                <span className="mock-notice">UI-only (BW5)</span>
               </div>
               <div className="card-body">
                 <form onSubmit={handleSimulate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -187,9 +182,6 @@ export default function Alerts() {
                   <button type="submit" className="btn btn-primary" disabled={loading || districts.length === 0}>
                     Simulate Alert
                   </button>
-                  <span className="form-hint">
-                    Adds a local simulated entry to the log below. Backend persistence arrives with POST /alerts/simulate (BW5).
-                  </span>
                 </form>
               </div>
             </div>
@@ -250,7 +242,7 @@ export default function Alerts() {
 
       <div className="disclaimer" role="note" style={{ marginTop: 'var(--space-4)' }}>
         <span className="disclaimer-icon" aria-hidden="true">⚠</span>
-        <span>Decision-support estimate. Not an official flood warning. Thresholds reflect synthetic scenarios and UI-only simulations until BW5.</span>
+        <span>Decision-support estimate. Not an official flood warning.</span>
       </div>
     </main>
   );

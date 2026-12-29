@@ -218,9 +218,6 @@ export default function RiskMap({
                     <span className="text-xs text-muted">{LEVEL_RANGES[level]}</span>
                   </div>
                 ))}
-                <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--color-border-light)', fontSize: '0.6875rem', color: '#92400e' }}>
-                  GeoNames ADM2 points · synthetic scenarios
-                </div>
               </div>
             )}
           </div>

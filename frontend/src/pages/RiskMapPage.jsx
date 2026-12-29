@@ -32,12 +32,19 @@ export default function RiskMapPage() {
           <span>
             <strong>{loading ? '…' : visibleCount ?? districts.length}</strong> / {districts.length} locations
           </span>
+          {data?.model_provenance === 'synthetic-benchmark-v1' && (
+            <span className="mock-notice">Synthetic benchmark model</span>
+          )}
           <Link to="/predict" style={{ color: '#93c5fd', fontWeight: 600 }}>
             Build a scenario →
           </Link>
         </div>
         <p className="gis-footer-note">
-          {data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
+          Scenario scores use generated rainfall inputs, not local measurements.
+          {data?.model_provenance === 'synthetic-benchmark-v1'
+            ? ' The model is not validated against observed district flood outcomes.'
+            : ''}
+          {' '}{data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
         </p>
       </footer>
     </main>

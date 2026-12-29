@@ -38,7 +38,11 @@ export default function Dashboard() {
           </Link>
         </div>
         <p className="gis-footer-note">
-          {data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
+          Generated rainfall inputs, not local measurements.
+          {data?.model_provenance === 'synthetic-benchmark-v1'
+            ? ' Synthetic benchmark model; not validated against observed district flood outcomes.'
+            : ''}
+          {' '}{data?.disclaimer ?? 'Decision-support estimate. Not an official flood warning.'}
         </p>
       </footer>
     </main>

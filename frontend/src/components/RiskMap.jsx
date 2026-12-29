@@ -326,6 +326,9 @@ export default function RiskMap({
             <div><span className="text-muted">3d:</span> <strong>{selectedDistrict.rain_3d} mm</strong></div>
             <div><span className="text-muted">7d:</span> <strong>{selectedDistrict.rain_7d} mm</strong></div>
           </div>
+          <p className="gis-inspector-note">
+            Generated rainfall scenario, not a local measurement or forecast.
+          </p>
           <Link
             to={buildPredictHref(selectedDistrict)}
             className="btn btn-sm btn-primary"
